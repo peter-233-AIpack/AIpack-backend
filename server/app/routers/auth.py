@@ -1,0 +1,45 @@
+from types import NoneType
+
+from fastapi import APIRouter, HTTPException
+
+from scripts.cleanup_cos_script import db_helper
+from server.app.core.security import create_access_token, get_password_hash, verify_password
+from server.app.models.user import UserCreate, UserLogin, User, Token, TokenData
+from server.app.models.response import ResponseVo, StatusCode, AIPackException
+from utils.helpers.db_storage_helper import DBStorageHelper, Gender
+
+router = APIRouter()
+
+
+@router.post("/register", response_model=ResponseVo[NoneType])
+async def register(user: UserCreate):
+    db_helper = DBStorageHelper()
+    db_user = db_helper.get_user_by_email(user.email)
+    if db_user:
+        raise AIPackException(StatusCode.EMAIL_ALREADY_REGISTERED)
+    hashed_password = get_password_hash(user.password)
+    user_obj = db_helper.create_user(user.username, user.email, hashed_password,
+                                     user.gender.value if hasattr(user.gender, 'value') else Gender.UNKNOWN.value)
+    return ResponseVo.success(None, "user registered successfully")
+
+
+@router.post("/login", response_model=ResponseVo[Token])
+async def login(form_data: UserLogin):
+    user = db_helper.get_user_by_email(form_data.email)
+    if not user:
+        raise AIPackException(StatusCode.EMAIL_NOT_REGISTERED)
+    if not verify_password(form_data.password, user.password_hash):
+        raise AIPackException(StatusCode.PASSWORD_INCORRECT)
+    server_user = User(
+        user_id=user.user_id,
+        username=user.username,
+        email=user.email,
+        gender=user.gender,
+        created_at=user.created_at,
+        is_deleted=user.is_deleted,
+    )
+    token_data = TokenData(user=server_user)
+    access_token = create_access_token(data=token_data.model_dump())
+
+    token = Token(access_token=access_token, token_type="bearer")
+    return ResponseVo.success(token, message="Login successful")

@@ -1,0 +1,87 @@
+import os
+from typing import Any
+
+import dotenv
+import yaml
+from pydantic import BaseModel, Field
+
+
+def load_config():
+    """
+    加载配置文件
+    Returns:
+        dict: 配置字典
+    """
+    dotenv.load_dotenv()
+    config_path = r'conf.yml'
+    conf = None
+    with open(config_path, 'r', encoding='utf-8') as f:
+        conf = yaml.safe_load(f)
+
+    def replace_env_var(conf: dict[str, Any]) -> dict[str, Any]:
+        """
+        递归替换配置字典中的环境变量
+
+        Args:
+            conf: 原始配置字典
+
+        Returns:
+            dict: 替换环境变量后的配置字典
+        """
+        for key, value in conf.items():
+            if isinstance(value, str):
+                conf[key] = os.path.expandvars(value)
+            elif isinstance(value, dict):
+                conf[key] = replace_env_var(value)
+        return conf
+
+    conf = replace_env_var(conf)
+    return conf
+
+
+conf = load_config()
+
+class Cos(BaseModel):
+    log_bucket_name: str = Field(alias='log-bucket-name')
+    result_bucket_name: str = Field(alias='result-bucket-name')
+    archive_bucket_name: str = Field(alias='archive-bucket-name')
+    direct_bucket_name: str = Field(alias='direct-bucket-name')
+    private_bucket_name: str = Field(alias='private-bucket-name')
+
+
+class TencentCloud(BaseModel):
+    secret_id: str = Field(alias='secret_id')
+    secret_key: str = Field(alias='secret_key')
+    cos: Cos = Field(alias='cos')
+
+
+class Database(BaseModel):
+    user: str = Field(alias='user')
+    password: str = Field(alias='password')
+    host: str = Field(alias='host')
+    port: int = Field(alias='port')
+    db: str = Field(alias='db')
+
+
+class Secrets(BaseModel):
+    user_pw_secret_key: str = Field(alias='user_pw_secret_key')
+    jwt_secret_key: str = Field(alias='jwt_secret_key')
+    backend_callback_secret: str = Field(alias='backend_callback_secret')
+
+
+class Settings(BaseModel):
+    tmp_root: str = Field(alias='tmp_root')
+    log_root: str = Field(alias='log_root')
+    user_root: str = Field(alias='user_root')
+    resource_root: str = Field(alias='resource_root')
+    openrouter_api_key: str = Field(alias='openrouter_api_key')
+    sqlite_saver_path: str = Field(alias='sqlite_saver_path')
+    tencent_cloud: TencentCloud = Field(alias='tencent-cloud')
+    database: Database = Field(alias='database')
+    secrets: Secrets = Field(alias='secrets')
+
+
+internal_settings = Settings.model_validate(conf)
+
+
+
