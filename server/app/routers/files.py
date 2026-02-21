@@ -30,6 +30,7 @@ files_router = APIRouter()
 agents_router = APIRouter()
 requests_router = APIRouter()
 downloads_router = APIRouter()
+callback_router = APIRouter()
 
 
 @files_router.get("/upload/permission", response_model=ResponseVo[UploadPermission])
@@ -118,7 +119,7 @@ def get_upload_permission(
     return ResponseVo.silent_success(data=permission)
 
 
-@files_router.post("/api/callback/cos-status")
+@callback_router.post("/cos-status")
 def cos_status(body=Body(...)):
     # https://cloud.tencent.com/document/product/583/9707
 
