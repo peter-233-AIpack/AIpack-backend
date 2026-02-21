@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from starlette.responses import JSONResponse
 
 from server.app.models.response import StatusCode, ResponseVo, AIPackException
+from utils.utils import settings
 
 
 @asynccontextmanager
@@ -85,13 +86,14 @@ async def general_exception_handler(request: Request, exc: Exception):
 
 # Include routers
 from server.app.routers.auth import router as auth_router
-from server.app.routers.files import files_router, agents_router, requests_router, downloads_router
+from server.app.routers.files import files_router, agents_router, requests_router, downloads_router, callback_router
 
 app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
 app.include_router(files_router, prefix="/api/files", tags=["files"])
 app.include_router(agents_router, prefix="/api/agents", tags=["agents"])
 app.include_router(requests_router, prefix="/api/requests", tags=["requests"])
 app.include_router(downloads_router, prefix="/api/downloads", tags=["downloads"])
+app.include_router(callback_router, prefix="/api/callback", tags=["callback"])
 
 
 @app.get("/api")
@@ -102,6 +104,6 @@ def root():
 if __name__ == "__main__":
     uvicorn.run(
         app, host="0.0.0.0", port=8000,
-        ssl_certfile="resources/certificates/AIpack_backend.crt",
-        ssl_keyfile="resources/certificates/AIpack_backend.key",
+        ssl_certfile=settings.cert_file_path,
+        ssl_keyfile=settings.key_file_path,
     )

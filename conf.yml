@@ -2,8 +2,10 @@ tmp_root: D:\my_files\gitRepo\interview-analysis\backend\temp
 log_root: D:\my_files\gitRepo\interview-analysis\backend\logs
 user_root: D:\my_files\gitRepo\interview-analysis\backend\users
 resource_root: D:\my_files\gitRepo\interview-analysis\backend\resources
-openrouter_api_key: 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
+openrouter_api_key: ${OPENROUTER_SECRET_KEY}
 sqlite_saver_path: D:\my_files\gitRepo\interview-analysis\backend\temp\saver.db
+cert_file_path: resources/certificates/AIpack_backend.crt
+key_file_path: resources/certificates/AIpack_backend.key
 tencent-cloud:
   secret_id: ${TENCENT_CLOUD_SECRET_ID}
   secret_key: ${TENCENT_CLOUD_SECRET_KEY}

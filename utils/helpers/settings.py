@@ -76,6 +76,8 @@ class Settings(BaseModel):
     resource_root: str = Field(alias='resource_root')
     openrouter_api_key: str = Field(alias='openrouter_api_key')
     sqlite_saver_path: str = Field(alias='sqlite_saver_path')
+    cert_file_path: str = Field(alias='cert_file_path')
+    key_file_path: str = Field(alias='key_file_path')
     tencent_cloud: TencentCloud = Field(alias='tencent-cloud')
     database: Database = Field(alias='database')
     secrets: Secrets = Field(alias='secrets')
