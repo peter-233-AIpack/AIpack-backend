@@ -1,9 +1,9 @@
-tmp_root: D:\my_files\gitRepo\interview-analysis\backend\temp
-log_root: D:\my_files\gitRepo\interview-analysis\backend\logs
-user_root: D:\my_files\gitRepo\interview-analysis\backend\users
-resource_root: D:\my_files\gitRepo\interview-analysis\backend\resources
+tmp_root: /home/ubuntu/temp
+log_root: /home/ubuntu/documents/aipack-workspace/logs
+user_root: /home/ubuntu/documents/aipack-workspace/users
+resource_root: resources
 openrouter_api_key: ${OPENROUTER_SECRET_KEY}
-sqlite_saver_path: D:\my_files\gitRepo\interview-analysis\backend\temp\saver.db
+sqlite_saver_path: /home/ubuntu/documents/aipack-workspace/database/saver.db
 cert_file_path: resources/certificates/AIpack_backend.crt
 key_file_path: resources/certificates/AIpack_backend.key
 tencent-cloud:
