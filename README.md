@@ -45,39 +45,39 @@
 
 存储的direct_cos_root和private_cos_root中的文件，都需要在这个数据库中记录。
 
-| field_name                | field_type     | description                    |
-|---------------------------|----------------|--------------------------------|
-| `file_id`                 | `int64`        | 文件ID，从10000开始                 |
-| `user_id`                 | `int64`        | 上传者用户ID                       |
-| `is_public`               | `TINYINT`      | 是否是公开数据，0-否，1-是               |
-| `file_name`               | `VARCHAR(255)` | 上传的文件名                        |
-| `file_path`               | `VARCHAR(255)` | 实际的文件名                        |
-| `created_at`              | `datetime`     | 文件上传时间                        |
-| `is_deleted`              | `TINYINT`      | 是否删除，0-否，1-是                   |
-| `cos_cleanup_completed_at`| `datetime`     | COS清理完成时间，NULL表示尚未清理            |
+| field_name                 | field_type     | description          |
+|----------------------------|----------------|----------------------|
+| `file_id`                  | `int64`        | 文件ID，从10000开始        |
+| `user_id`                  | `int64`        | 上传者用户ID              |
+| `is_public`                | `TINYINT`      | 是否是公开数据，0-否，1-是      |
+| `file_name`                | `VARCHAR(255)` | 上传的文件名               |
+| `file_path`                | `VARCHAR(255)` | 实际的文件名               |
+| `created_at`               | `datetime`     | 文件上传时间               |
+| `is_deleted`               | `TINYINT`      | 是否删除，0-否，1-是         |
+| `cos_cleanup_completed_at` | `datetime`     | COS清理完成时间，NULL表示尚未清理 |
 
 | Index Name              | Index Type    | Fields                                             |
 |-------------------------|---------------|----------------------------------------------------|
 | `PRIMARY`               | `PRIMARY KEY` | `file_id`                                          |
 | `idx_user_id_is_public` | `INDEX`       | `user_id`, `is_public`, `is_deleted`, `created_at` |
 | `idx_created_at`        | `INDEX`       | `is_deleted`, `created_at`                         |
-| `idx_cos_cleanup`       | `INDEX`       | `is_deleted`, `cos_cleanup_completed_at`          |
+| `idx_cos_cleanup`       | `INDEX`       | `is_deleted`, `cos_cleanup_completed_at`           |
 
 #### 1.3.4 archives
 
 存储的archive_cos_root中的文件，都需要在这个数据库中记录。
 
-| field_name       | field_type     | description         |
-|------------------|----------------|---------------------|
-| `archive_id`     | `int64`        | 档案ID，从10000开始       |
-| `user_id`        | `int64`        | 上传者用户ID             |
-| `ai_name`        | `VARCHAR(255)` | 对应的ai名称             |
-| `ai_name_crc`    | `INT`          | ai_name的CRC32校验值    |
-| `request_id`     | `VARCHAR(255)` | 对应的request_id       |
-| `file_name`      | `VARCHAR(255)` | 上传的文件名              |
-| `file_path`      | `VARCHAR(255)` | 实际的文件名              |
-| `created_at`     | `datetime`     | 文件上传时间              |
-| `is_deleted`     | `TINYINT`      | 是否删除，0-否，1-是        |
+| field_name    | field_type     | description      |
+|---------------|----------------|------------------|
+| `archive_id`  | `int64`        | 档案ID，从10000开始    |
+| `user_id`     | `int64`        | 上传者用户ID          |
+| `ai_name`     | `VARCHAR(255)` | 对应的ai名称          |
+| `ai_name_crc` | `INT`          | ai_name的CRC32校验值 |
+| `request_id`  | `VARCHAR(255)` | 对应的request_id    |
+| `file_name`   | `VARCHAR(255)` | 上传的文件名           |
+| `file_path`   | `VARCHAR(255)` | 实际的文件名           |
+| `created_at`  | `datetime`     | 文件上传时间           |
+| `is_deleted`  | `TINYINT`      | 是否删除，0-否，1-是     |
 
 | Index Name          | Index Type    | Fields                                               |
 |---------------------|---------------|------------------------------------------------------|
@@ -91,17 +91,17 @@
 
 存储的result_cos_root中的文件，都需要在这个数据库中记录。
 
-| field_name       | field_type     | description         |
-|------------------|----------------|---------------------|
-| `result_id`      | `int64`        | 结果ID，从10000开始       |
-| `user_id`        | `int64`        | 上传者用户ID             |
-| `ai_name`        | `VARCHAR(255)` | 对应的ai名称             |
-| `ai_name_crc`    | `INT`          | ai_name的CRC32校验值    |
-| `request_id`     | `VARCHAR(255)` | 对应的request_id       |
-| `file_name`      | `VARCHAR(255)` | 上传的文件名              |
-| `file_path`      | `VARCHAR(255)` | 实际的文件名              |
-| `created_at`     | `datetime`     | 文件上传时间              |
-| `is_deleted`     | `TINYINT`      | 是否删除，0-否，1-是        |
+| field_name    | field_type     | description      |
+|---------------|----------------|------------------|
+| `result_id`   | `int64`        | 结果ID，从10000开始    |
+| `user_id`     | `int64`        | 上传者用户ID          |
+| `ai_name`     | `VARCHAR(255)` | 对应的ai名称          |
+| `ai_name_crc` | `INT`          | ai_name的CRC32校验值 |
+| `request_id`  | `VARCHAR(255)` | 对应的request_id    |
+| `file_name`   | `VARCHAR(255)` | 上传的文件名           |
+| `file_path`   | `VARCHAR(255)` | 实际的文件名           |
+| `created_at`  | `datetime`     | 文件上传时间           |
+| `is_deleted`  | `TINYINT`      | 是否删除，0-否，1-是     |
 
 | Index Name          | Index Type    | Fields                                               |
 |---------------------|---------------|------------------------------------------------------|
@@ -118,7 +118,7 @@
 | field_name         | field_type     | description                                                   |
 |--------------------|----------------|---------------------------------------------------------------|
 | `id`               | `int64`        | 记录ID，从10000开始                                                 |
-| `request_id`       | `VARCHAR(255)` | 请求ID，唯一标识一次请求                                            |
+| `request_id`       | `VARCHAR(255)` | 请求ID，唯一标识一次请求                                                 |
 | `user_id`          | `int64`        | 用户ID                                                          |
 | `status`           | `TINYINT`      | 请求状态：0-pending, 1-running, 2-completed, 3-failed, 4-cancelled |
 | `begin`            | `TEXT`         | 请求输入数据，存储JSON格式                                               |
@@ -131,7 +131,7 @@
 | Index Name                | Index Type    | Fields                                                    |
 |---------------------------|---------------|-----------------------------------------------------------|
 | `PRIMARY`                 | `PRIMARY KEY` | `id`                                                      |
-| `idx_reqid`               | `INDEX`       | `user_id`, `request_id(12)`, `created_at`                |
+| `idx_reqid`               | `INDEX`       | `user_id`, `request_id(12)`, `created_at`                 |
 | `idx_userid`              | `INDEX`       | `user_id`, `is_deleted`, `created_at`                     |
 | `idx_begin_ainame`        | `INDEX`       | `begin_ainame_crc`, `is_deleted`, `created_at`            |
 | `idx_userid_begin_ainame` | `INDEX`       | `user_id`, `begin_ainame_crc`, `is_deleted`, `created_at` |
@@ -140,20 +140,39 @@
 
 用于前端文件上传跟踪，记录上传任务的状态和元信息。
 
-| field_name    | field_type     | description                                      |
-|---------------|----------------|--------------------------------------------------|
-| `id`          | `int64`        | 上传记录ID，从10000开始                                |
-| `upload_path` | `VARCHAR(255)` | 上传后的文件路径                                       |
-| `user_id`     | `int64`        | 上传者用户ID                                         |
-| `is_public`   | `TINYINT`      | 是否公开，0-否，1-是                                    |
-| `origin_name` | `VARCHAR(255)` | 原始文件名                                           |
-| `created_at`  | `datetime`     | 上传创建时间                                          |
-| `status`      | `TINYINT`      | 上传状态：0-uploading, 1-completed, 2-failed          |
+| field_name    | field_type     | description                             |
+|---------------|----------------|-----------------------------------------|
+| `id`          | `int64`        | 上传记录ID，从10000开始                         |
+| `upload_path` | `VARCHAR(255)` | 上传后的文件路径                                |
+| `user_id`     | `int64`        | 上传者用户ID                                 |
+| `is_public`   | `TINYINT`      | 是否公开，0-否，1-是                            |
+| `origin_name` | `VARCHAR(255)` | 原始文件名                                   |
+| `created_at`  | `datetime`     | 上传创建时间                                  |
+| `status`      | `TINYINT`      | 上传状态：0-uploading, 1-completed, 2-failed |
 
-| Index Name         | Index Type    | Fields                               |
-|--------------------|---------------|--------------------------------------|
-| `PRIMARY`          | `PRIMARY KEY` | `id`                                 |
-| `idx_upload_path` | `INDEX`       | `upload_path(30)`                    |
-| `idx_user_id`      | `INDEX`       | `user_id`, `status`, `created_at`    |
-| `idx_status`       | `INDEX`       | `status`, `created_at`               |
+| Index Name        | Index Type    | Fields                            |
+|-------------------|---------------|-----------------------------------|
+| `PRIMARY`         | `PRIMARY KEY` | `id`                              |
+| `idx_upload_path` | `INDEX`       | `upload_path(30)`                 |
+| `idx_user_id`     | `INDEX`       | `user_id`, `status`, `created_at` |
+| `idx_status`      | `INDEX`       | `status`, `created_at`            |
+
+# 2. 环境变量配置
+
+| Name                       | Type  | Description                                           |
+|----------------------------|-------|-------------------------------------------------------|
+| `AIPACK_CONF_NAME`         | `str` | select ${VAR}.yml in configs directory as config file |
+| `OPENROUTER_SECRET_KEY`    | `str` | `openrouter secret key`                               |
+| `TENCENT_CLOUD_SECRET_ID`  | `str` | `tencent cloud secret id`                             |
+| `TENCENT_CLOUD_SECRET_KEY` | `str` | `tencent cloud secret key`                            |
+| `MYSQL_USER`               | `str` | `mysql user`                                          |
+| `MYSQL_HOST`               | `str` | `mysql host`                                          |
+| `MYSQL_PORT`               | `int` | `mysql port`                                          |
+| `MYSQL_PASSWORD`           | `str` | `mysql password`                                      |
+| `MYSQL_DB`                 | `str` | `mysql db`                                            |
+| `USER_PW_SECRET_KEY`       | `str` | `user password secret key`                            |
+| `JWT_SECRET_KEY`           | `str` | `jwt secret key`                                      |
+| `BACKEND_CALLBACK_SECRET`  | `str` | `backend callback secret`                             |
+
+
 

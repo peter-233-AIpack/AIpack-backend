@@ -1,0 +1,28 @@
+tmp_root: D:\my_files\gitRepo\interview-analysis\backend\temp
+log_root: D:\my_files\gitRepo\interview-analysis\backend\logs
+user_root: D:\my_files\gitRepo\interview-analysis\backend\users
+resource_root: D:\my_files\gitRepo\interview-analysis\backend\resources
+openrouter_api_key: ${OPENROUTER_SECRET_KEY}
+sqlite_saver_path: D:\my_files\gitRepo\interview-analysis\backend\temp\saver.db
+cert_file_path: resources/certificates/AIpack_backend.crt
+key_file_path: resources/certificates/AIpack_backend.key
+tencent-cloud:
+  secret_id: ${TENCENT_CLOUD_SECRET_ID}
+  secret_key: ${TENCENT_CLOUD_SECRET_KEY}
+  cos:
+    log-bucket-name: aipack-logs-1330865413
+    result-bucket-name: aipack-result-1330865413
+    archive-bucket-name: aipack-archive-1330865413
+    direct-bucket-name: aipack-direct-1330865413
+    private-bucket-name: aipack-private-1330865413
+database:
+  user: ${MYSQL_USER}
+  password: ${MYSQL_PASSWORD}
+  host: ${MYSQL_HOST}
+  port: ${MYSQL_PORT}
+  db: ${MYSQL_DB}
+secrets:
+  user_pw_secret_key: ${USER_PW_SECRET_KEY}
+  jwt_secret_key: ${JWT_SECRET_KEY}
+  backend_callback_secret: ${BACKEND_CALLBACK_SECRET}
+

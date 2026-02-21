@@ -13,7 +13,23 @@ def load_config():
         dict: 配置字典
     """
     dotenv.load_dotenv()
-    config_path = r'conf.yml'
+
+    def get_config_path() -> str:
+        """
+        根据环境变量 AIPACK_CONF_NAME 确定配置文件路径
+
+        Returns:
+            str: 配置文件路径
+        """
+        conf_name = os.getenv('AIPACK_CONF_NAME', 'default')
+        conf_file_name = f"{conf_name}.yml"
+        config_path = f"configs/{conf_file_name}"
+        if not os.path.exists(config_path):
+            raise FileNotFoundError(
+                f"config file {config_path} not found, try change AIPACK_CONF_NAME to other value or add corresponding config file")
+        return config_path
+
+    config_path = get_config_path()
     conf = None
     with open(config_path, 'r', encoding='utf-8') as f:
         conf = yaml.safe_load(f)
@@ -40,6 +56,7 @@ def load_config():
 
 
 conf = load_config()
+
 
 class Cos(BaseModel):
     log_bucket_name: str = Field(alias='log-bucket-name')
@@ -84,6 +101,3 @@ class Settings(BaseModel):
 
 
 internal_settings = Settings.model_validate(conf)
-
-
-
