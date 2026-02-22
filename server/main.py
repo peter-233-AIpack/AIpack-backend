@@ -108,7 +108,7 @@ app.include_router(docs_router, prefix="", tags=["docs"])
 
 @app.get("/api")
 def root():
-    return {"message": "dev AIPack API Server is running."}
+    return {"message": settings.welcome_message}
 
 
 if __name__ == "__main__":
