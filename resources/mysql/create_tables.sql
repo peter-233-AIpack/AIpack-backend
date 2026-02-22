@@ -10,6 +10,7 @@ CREATE TABLE `user` (
   `password_hash` VARCHAR(255) NOT NULL COMMENT 'Hash后的密码',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '用户注册时间',
   `is_deleted` TINYINT NOT NULL DEFAULT 0 COMMENT '是否删除，0-否，1-是',
+  `role` TINYINT NOT NULL COMMENT '1-admin 2-client',
   PRIMARY KEY (`user_id`),
   UNIQUE KEY `idx_email` (`email`, `is_deleted`),
   KEY `idx_created_at` (`is_deleted`, `created_at`)

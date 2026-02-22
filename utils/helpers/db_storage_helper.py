@@ -46,6 +46,11 @@ class UploadStatus(Enum):
     FAILED = 2
 
 
+class Role(Enum):
+    ADMIN = 1
+    CLIENT = 2
+
+
 class User(Base):
     __tablename__ = 'user'
     user_id = Column(BigInteger, primary_key=True, autoincrement=True)
@@ -55,6 +60,7 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.now(datetime.UTC))
     is_deleted = Column(TINYINT, nullable=False, default=Bool.FALSE.value)
+    role = Column(TINYINT, nullable=False)
 
     __table_args__ = (
         Index('idx_email', 'email', 'is_deleted', unique=True),
@@ -196,7 +202,7 @@ class DBStorageHelper:
     # User methods
     def create_user(self, username, email, password, gender=0):
         with get_session() as session:
-            user = User(username=username, email=email, gender=gender, password_hash=password)
+            user = User(username=username, email=email, gender=gender, password_hash=password, role=Role.CLIENT.value)
             session.add(user)
             session.commit()
             session.refresh(user)

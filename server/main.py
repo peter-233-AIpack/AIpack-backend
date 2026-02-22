@@ -1,3 +1,5 @@
+import json
+
 import uvicorn
 from fastapi import FastAPI
 from fastapi.encoders import jsonable_encoder
@@ -8,6 +10,7 @@ from contextlib import asynccontextmanager
 from starlette.responses import JSONResponse
 
 from server.app.models.response import StatusCode, ResponseVo, AIPackException
+from server.app.routers.docs import docs_router
 from utils.utils import settings
 
 
@@ -18,7 +21,13 @@ async def lifespan(app: FastAPI):
     # Shutdown
 
 
-app = FastAPI(title="AIPack API", lifespan=lifespan)
+app = FastAPI(
+    title="AIPack API",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 
 # CORS
 app.add_middleware(
@@ -94,14 +103,18 @@ app.include_router(agents_router, prefix="/api/agents", tags=["agents"])
 app.include_router(requests_router, prefix="/api/requests", tags=["requests"])
 app.include_router(downloads_router, prefix="/api/downloads", tags=["downloads"])
 app.include_router(callback_router, prefix="/api/callback", tags=["callback"])
+app.include_router(docs_router, prefix="", tags=["docs"])
 
 
 @app.get("/api")
 def root():
-    return {"message": "AIPack API Server is running."}
+    return {"message": "dev AIPack API Server is running."}
 
 
 if __name__ == "__main__":
+    with open("openapi.json", "w") as fp:
+        apidict = app.openapi()
+        json.dump(apidict, fp)
     uvicorn.run(
         app, host="0.0.0.0", port=8000,
         ssl_certfile=settings.cert_file_path,

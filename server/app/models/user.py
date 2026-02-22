@@ -18,6 +18,7 @@ class User(UserBase):
     user_id: int
     created_at: datetime.datetime
     is_deleted: int
+    role: int
 
     class Config:
         from_attributes = True

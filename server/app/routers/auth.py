@@ -37,6 +37,7 @@ async def login(form_data: UserLogin):
         gender=user.gender,
         created_at=user.created_at,
         is_deleted=user.is_deleted,
+        role=user.role
     )
     token_data = TokenData(user=server_user)
     access_token = create_access_token(data=token_data.model_dump())
