@@ -1,12 +1,12 @@
 welcome_message: "linux server running successfully!"
-tmp_root: /home/ubuntu/temp
+tmp_root: /home/ubuntu/documents/aipack-workspace/temp
 log_root: /home/ubuntu/documents/aipack-workspace/logs
 user_root: /home/ubuntu/documents/aipack-workspace/users
 resource_root: resources
 openrouter_api_key: ${OPENROUTER_SECRET_KEY}
 sqlite_saver_path: /home/ubuntu/documents/aipack-workspace/database/saver.db
-cert_file_path: resources/certificates/AIpack_backend.crt
-key_file_path: resources/certificates/AIpack_backend.key
+cert_file_path: /home/ubuntu/documents/aipack-workspace/certificates/localhost.crt
+key_file_path: /home/ubuntu/documents/aipack-workspace/certificates/localhost.key
 tencent-cloud:
   secret_id: ${TENCENT_CLOUD_SECRET_ID}
   secret_key: ${TENCENT_CLOUD_SECRET_KEY}
