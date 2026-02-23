@@ -7,12 +7,16 @@ from server.app.core.security import create_access_token, get_password_hash, ver
 from server.app.models.user import UserCreate, UserLogin, User, Token, TokenData
 from server.app.models.response import ResponseVo, StatusCode, AIPackException
 from utils.helpers.db_storage_helper import DBStorageHelper, Gender
+from utils.utils import settings
 
 router = APIRouter()
 
 
 @router.post("/register", response_model=ResponseVo[NoneType])
 async def register(user: UserCreate):
+    if user.invite_code != settings.invite_code:
+        raise AIPackException(StatusCode.ACCESS_DENIED)
+
     db_helper = DBStorageHelper()
     db_user = db_helper.get_user_by_email(user.email)
     if db_user:

@@ -1,4 +1,5 @@
 welcome_message: "windows server running successfully!"
+invite_code: ${INVITE_CODE}
 tmp_root: D:\Documents\Other\aipack-workspace\temp
 log_root: D:\Documents\Other\aipack-workspace\logs
 user_root: D:\Documents\Other\aipack-workspace\users

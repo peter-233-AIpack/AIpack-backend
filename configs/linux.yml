@@ -1,4 +1,5 @@
 welcome_message: "linux server running successfully!"
+invite_code: ${INVITE_CODE}
 tmp_root: /home/ubuntu/documents/aipack-workspace/temp
 log_root: /home/ubuntu/documents/aipack-workspace/logs
 user_root: /home/ubuntu/documents/aipack-workspace/users

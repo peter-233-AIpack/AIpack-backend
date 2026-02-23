@@ -88,6 +88,7 @@ class Secrets(BaseModel):
 
 class Settings(BaseModel):
     welcome_message: str = Field(alias='welcome_message')
+    invite_code: str = Field(alias='invite_code')
     tmp_root: str = Field(alias='tmp_root')
     log_root: str = Field(alias='log_root')
     user_root: str = Field(alias='user_root')

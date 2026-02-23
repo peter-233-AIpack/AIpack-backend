@@ -162,6 +162,7 @@
 | Name                       | Type  | Description                                           |
 |----------------------------|-------|-------------------------------------------------------|
 | `AIPACK_CONF_NAME`         | `str` | select ${VAR}.yml in configs directory as config file |
+| `INVITE_CODE`              | `str` | fixed invitation code for user register               |
 | `OPENROUTER_SECRET_KEY`    | `str` | `openrouter secret key`                               |
 | `TENCENT_CLOUD_SECRET_ID`  | `str` | `tencent cloud secret id`                             |
 | `TENCENT_CLOUD_SECRET_KEY` | `str` | `tencent cloud secret key`                            |
