@@ -125,7 +125,7 @@ def cos_status(body=Body(...)):
 
     secret_key = settings.secrets.backend_callback_secret.encode()
     data = body["data"]
-    pred_sig = data["signature"]
+    pred_sig = body["signature"]
 
     data_bytes = json.dumps(data).encode()
     h = hmac.new(secret_key, data_bytes, hashlib.sha256)
