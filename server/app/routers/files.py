@@ -131,15 +131,17 @@ def cos_status(body=Body(...)):
     h = hmac.new(secret_key, data_bytes, hashlib.sha256)
     gt_sig = h.hexdigest()
 
+    data = data["event"]
+
     if pred_sig != gt_sig:
         raise AIPackException(StatusCode.INVALID_SIGNATURE)
 
     db_helper = DBStorageHelper()
     local_helper = LocalStorageHelper()
     for record in data["Records"]:
-        event_name = record["event"]["eventName"]
-        if event_name != "cos:ObjectCreated:*":
-            local_helper.log("null", f"event_name: {event_name} not valid.", level="warning")
+        event_name: str = record["event"]["eventName"]
+        if event_name.startswith("cos:ObjectCreated:"):
+            local_helper.log("null", f"event_name: {event_name} not valid.", level="WARNING")
             continue
 
         bucket_name = record["cos"]["cosBucket"]["name"]
@@ -148,7 +150,7 @@ def cos_status(body=Body(...)):
         if bucket_name == "aipack-private":
             upload = db_helper.get_upload_by_path(key)
             if upload is None or upload.status != UploadStatus.UPLOADING.value:
-                local_helper.log("null", f"key: {key}, upload: {upload} not valid.", level="warning")
+                local_helper.log("null", f"key: {key}, upload: {upload} not valid.", level="WARNING")
                 continue
 
             _, basename, suffix = parse_filepath(key)
@@ -165,7 +167,7 @@ def cos_status(body=Body(...)):
         elif bucket_name == "aipack-direct":
             upload = db_helper.get_upload_by_path(key)
             if upload is None or upload.status != UploadStatus.UPLOADING.value:
-                local_helper.log("null", f"key: {key}, upload: {upload} not valid.", level="warning")
+                local_helper.log("null", f"key: {key}, upload: {upload} not valid.", level="WARNING")
                 continue
 
             _, basename, suffix = parse_filepath(key)
@@ -180,7 +182,7 @@ def cos_status(body=Body(...)):
                 is_public=Bool.TRUE.value,
             )
         else:
-            local_helper.log("null", f"key: {key}, bucket_name: {bucket_name} not valid.", level="warning")
+            local_helper.log("null", f"key: {key}, bucket_name: {bucket_name} not valid.", level="WARNING")
             continue
 
 
