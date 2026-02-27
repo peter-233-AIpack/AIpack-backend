@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import logging
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Body
@@ -131,26 +132,32 @@ def cos_status(body=Body(...)):
     h = hmac.new(secret_key, data_bytes, hashlib.sha256)
     gt_sig = h.hexdigest()
 
-    data = data["event"]
+    events = data["event"]
 
     if pred_sig != gt_sig:
         raise AIPackException(StatusCode.INVALID_SIGNATURE)
 
     db_helper = DBStorageHelper()
     local_helper = LocalStorageHelper()
-    for record in data["Records"]:
+    for record in events["Records"]:
         event_name: str = record["event"]["eventName"]
-        if event_name.startswith("cos:ObjectCreated:"):
-            local_helper.log("null", f"event_name: {event_name} not valid.", level="WARNING")
+        if not event_name.startswith("cos:ObjectCreated:"):
+            local_helper.log("null", f"event_name: {event_name} not valid.", level=logging.WARNING)
             continue
 
         bucket_name = record["cos"]["cosBucket"]["name"]
-        key = record["cos"]["cosObject"]["key"]
+        # complete_key = "/{userid}/{bucket-name}/key/of/file"
+        # -> key = "key/of/file"
+        complete_key = record["cos"]["cosObject"]["key"]
+        complete_key_elems = complete_key.split("/")
+        complete_key_elems = [elems.strip() for elems in complete_key_elems if elems.strip()]
+        actual_key_elems = complete_key_elems[2:]
+        key = "/".join(actual_key_elems)
 
         if bucket_name == "aipack-private":
             upload = db_helper.get_upload_by_path(key)
             if upload is None or upload.status != UploadStatus.UPLOADING.value:
-                local_helper.log("null", f"key: {key}, upload: {upload} not valid.", level="WARNING")
+                local_helper.log("null", f"key: {key}, upload: {upload} not valid.", level=logging.WARNING)
                 continue
 
             _, basename, suffix = parse_filepath(key)
@@ -167,7 +174,7 @@ def cos_status(body=Body(...)):
         elif bucket_name == "aipack-direct":
             upload = db_helper.get_upload_by_path(key)
             if upload is None or upload.status != UploadStatus.UPLOADING.value:
-                local_helper.log("null", f"key: {key}, upload: {upload} not valid.", level="WARNING")
+                local_helper.log("null", f"key: {key}, upload: {upload} not valid.", level=logging.WARNING)
                 continue
 
             _, basename, suffix = parse_filepath(key)
