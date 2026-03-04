@@ -1,79 +1,53 @@
 from typing import List, Dict, Any, NotRequired, Literal
-
+from pydantic import BaseModel, Field
 from typing_extensions import TypedDict, Annotated
 
-from ai.agents.base_agent import BaseState
 
-
-class InterviewSentence(TypedDict):
+class InterviewSentence(BaseModel):
     """一个面试句子，包含句子文本和句子类型。"""
-    # 角色
-    role: Annotated[str, ...]
-
-    # 句子文本
-    text: Annotated[str, ...]
+    role: Annotated[str, ...] = Field(default="", description="角色")
+    text: Annotated[str, ...] = Field(default="", description="句子文本")
 
 
-class InterviewQA(TypedDict):
+class InterviewQA(BaseModel):
     """一个面试问题和对应的回答。"""
-    # 问题ID
-    id: Annotated[int, ...]
-
-    # 问题类型
-    type: Annotated[Literal["Personal", "Project", "Specialization"], ...]
-
-    # 问题上下文
-    context: Annotated[str, ...]
-
-    # 问题摘要
-    question_summary: Annotated[str, ...]
-
-    # 候选人回答
-    candidate_answer: Annotated[str, ...]
+    id: Annotated[int, ...] = Field(default=0, description="问题ID")
+    type: Annotated[Literal["Personal", "Project", "Specialization"], ...] = Field(default="Personal",
+                                                                                   description="问题类型")
+    context: Annotated[str, ...] = Field(default="", description="问题上下文")
+    question_summary: Annotated[str, ...] = Field(default="", description="问题摘要")
+    candidate_answer: Annotated[str, ...] = Field(default="", description="候选人回答")
 
 
-class EvaluationMetric(TypedDict):
+class EvaluationMetric(BaseModel):
     """单个评估指标。"""
-    # 准确程度
-    accuracy: Annotated[str, ...]
-
-    # 完整程度
-    completeness: Annotated[str, ...]
+    accuracy: Annotated[str, ...] = Field(default="", description="准确程度")
+    completeness: Annotated[str, ...] = Field(default="", description="完整程度")
 
 
-class InterviewQAEvaluate(TypedDict):
+class InterviewQAEvaluate(BaseModel):
     """一个面试问题的建议回答，包含问题的详细信息。"""
-    # 问题ID
-    question_id: Annotated[int, ...]
-
-    # 建议答案
-    suggest_answer: Annotated[str, ...]
+    question_id: Annotated[int, ...] = Field(default=-1, description="问题ID")
+    suggest_answer: Annotated[str, ...] = Field(default="", description="建议答案")
 
 
-class InterviewAnalysisState(BaseState):
-    # 1. 原始记录文件COS ID (input)
-    record_cos_id: Annotated[int, ...]
+class InterviewAnalysisOverallState(BaseModel):
+    """面试分析的总状态，包含所有相关信息。"""
+    record_cos_id: Annotated[int, ...] = Field(default=0, description="原始记录文件COS ID")
+    transcript: Annotated[str, ...] = Field(default="", description="转录文本")
+    formatted_transcript: Annotated[List[InterviewSentence], ...] = Field(default_factory=list,
+                                                                          description="格式化后的转录文本")
+    extracted_qa: Annotated[List[InterviewQA], ...] = Field(default_factory=list, description="提取的问答对")
+    answer_evaluations: Annotated[List[InterviewQAEvaluate], ...] = Field(default_factory=list,
+                                                                          description="答案评估结果列表")
+    markdown_document: Annotated[str, ...] = Field(default="", description="生成的markdown文档")
 
-    # 2. 原始转录文本
-    taskid: Annotated[str, ...]
-    raw_transcript: Annotated[str, ...]
 
-    # 3.1. 是否要进行敏感信息处理
-    with_sanitized: Annotated[bool, ...]
-    # 3.2 敏感信息处理后的转录文本
-    sanitized_transcript: Annotated[str, ...]
+class InterviewAnalysisInputState(BaseModel):
+    """面试分析的输入状态，包含原始记录文件COS ID。"""
+    record_cos_id: Annotated[int, ...] = Field(default=0, description="原始记录文件COS ID")
 
-    # 4. 润色后的转录文本
-    polished_transcript: Annotated[str, ...]
 
-    # 5. 格式化后的转录文本
-    formatted_transcript: Annotated[List[InterviewSentence], ...]
-
-    # 6. 润色后的问答对
-    polished_qa: Annotated[List[InterviewQA], ...]
-
-    # 7. 答案评估结果列表
-    answer_evaluations: Annotated[List[InterviewQAEvaluate], ...]
-
-    # 8. 生成的markdown文档
-    markdown_document: Annotated[str, ...]
+class InterviewAnalysisOutputState(BaseModel):
+    """面试分析的输出状态，包含生成的markdown文档。"""
+    markdown_document: Annotated[str, ...] = Field(default="", description="生成的markdown文档")

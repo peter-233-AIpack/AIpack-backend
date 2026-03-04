@@ -36,13 +36,13 @@ class LocalStorageHelper:
 
     def store(self, log_type: LocalStorageType, filename: str, data: any, override: bool = False):
         """
-        Store the message to the specified log file.
         存储数据
 
-        :param log_type: 日志类型（存储到哪个文件）
-        :param filename: 文件名
-        :param data: 数据
-        :param override: 是否覆盖已有的数据，默认False
+        Args:
+            log_type: 日志类型（存储到哪个文件）
+            filename: 文件名
+            data: 数据
+            override: 是否覆盖已有的数据，默认False
         """
         filepath = os.path.join(log_type.value, filename)
 

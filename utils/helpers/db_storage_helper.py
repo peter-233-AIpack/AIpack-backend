@@ -1,15 +1,13 @@
-import hashlib
-import hmac
-import json
 import zlib
 from contextlib import contextmanager
 from enum import Enum
-from typing import TypedDict
+from typing import cast
 
-from sqlalchemy import create_engine, Column, BigInteger, String, DateTime, Index, Integer, insert, update, select, \
+from pydantic import BaseModel
+from sqlalchemy import create_engine, Column, BigInteger, String, DateTime, Index, update, select, \
     Text, and_
 from sqlalchemy.dialects.mssql import TINYINT
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import sessionmaker
 from sqlalchemy.ext.declarative import declarative_base
 import datetime
 from sqlalchemy.engine.url import URL
@@ -91,7 +89,6 @@ class Archives(Base):
     archive_id = Column(BigInteger, primary_key=True, autoincrement=True)
     user_id = Column(BigInteger, nullable=False)
     ai_name = Column(String(255), nullable=False)
-    ai_name_crc = Column(Integer, nullable=False)
     request_id = Column(String(255), nullable=False)
     file_name = Column(String(255), nullable=False)
     file_path = Column(String(255), nullable=False)
@@ -99,7 +96,7 @@ class Archives(Base):
     is_deleted = Column(TINYINT, nullable=False, default=Bool.FALSE.value)
 
     __table_args__ = (
-        Index('idx_userid_ainame', 'user_id', 'ai_name_crc', 'is_deleted', 'created_at'),
+        Index('idx_userid_ainame', 'user_id', 'ai_name', 'is_deleted', 'created_at', mysql_length={'ai_name': 30}),
         Index('idx_userid', 'user_id', 'is_deleted', 'created_at'),
         Index('idx_reqid', 'user_id', 'request_id', 'created_at', mysql_length={'request_id': 12}),
         Index('idx_created_at', 'is_deleted', 'created_at'),
@@ -111,7 +108,6 @@ class Results(Base):
     result_id = Column(BigInteger, primary_key=True, autoincrement=True)
     user_id = Column(BigInteger, nullable=False)
     ai_name = Column(String(255), nullable=False)
-    ai_name_crc = Column(Integer, nullable=False)
     request_id = Column(String(255), nullable=False)
     file_name = Column(String(255), nullable=False)
     file_path = Column(String(255), nullable=False)
@@ -119,7 +115,7 @@ class Results(Base):
     is_deleted = Column(TINYINT, nullable=False, default=Bool.FALSE.value)
 
     __table_args__ = (
-        Index('idx_userid_ainame', 'user_id', 'ai_name_crc', 'is_deleted', 'created_at'),
+        Index('idx_userid_ainame', 'user_id', 'ai_name', 'is_deleted', 'created_at', mysql_length={'ai_name': 30}),
         Index('idx_userid', 'user_id', 'is_deleted', 'created_at'),
         Index('idx_reqid', 'user_id', 'request_id', 'created_at', mysql_length={'request_id': 12}),
         Index('idx_created_at', 'is_deleted', 'created_at'),
@@ -134,16 +130,20 @@ class Requests(Base):
     status = Column(TINYINT, nullable=False)
     begin = Column(Text, nullable=False)
     begin_ainame = Column(String(255), nullable=True)
-    begin_ainame_crc = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.now(datetime.UTC))
     completed_at = Column(DateTime, nullable=True)
     is_deleted = Column(TINYINT, nullable=False, default=Bool.FALSE.value)
+    is_root = Column(TINYINT, nullable=False, default=Bool.FALSE.value)
+    parent = Column(String(255), nullable=True)
+    root = Column(String(255), nullable=True)
 
+    #   KEY `idx_rootsource` (`user_id`,`root`(30),`is_deleted`,`created_at`)
     __table_args__ = (
         Index('idx_reqid', 'user_id', 'request_id', 'created_at', mysql_length={'request_id': 12}),
-        Index('idx_userid', 'user_id', 'is_deleted', 'created_at'),
-        Index('idx_begin_ainame', 'begin_ainame_crc', 'is_deleted', 'created_at'),
-        Index('idx_userid_begin_ainame', 'user_id', 'begin_ainame_crc', 'is_deleted', 'created_at'),
+        Index('idx_root', 'user_id', 'is_root', 'is_deleted', 'created_at'),
+        Index('idx_ainame', 'user_id', 'is_root', 'begin_ainame', 'is_deleted', 'created_at',
+              mysql_length={'begin_ainame': 30}),
+        Index('idx_rootsource', 'user_id', 'root', 'is_deleted', 'created_at', mysql_length={'root': 30}),
     )
 
 
@@ -222,7 +222,8 @@ class DBStorageHelper:
             result = session.execute(stmt)
             session.commit()
 
-            return result.rowcount > 0
+            rowcount = cast(int, result.rowcount)
+            return rowcount > 0
 
     # File methods
     def create_file(self, user_id, file_name, file_path, is_public=0) -> Files:
@@ -243,7 +244,8 @@ class DBStorageHelper:
             result = session.execute(stmt)
             session.commit()
 
-            return result.rowcount > 0
+            rowcount = cast(int, result.rowcount)
+            return rowcount > 0
 
     def mark_cos_cleanup_completed(self, file_id: int) -> bool:
         with get_session() as session:
@@ -252,7 +254,9 @@ class DBStorageHelper:
             )
             result = session.execute(stmt)
             session.commit()
-            return result.rowcount > 0
+
+            rowcount = cast(int, result.rowcount)
+            return rowcount > 0
 
     def list_files_by_user(self, user_id, is_public=0, skip=0, limit=100) -> list[Files]:
         with get_session() as session:
@@ -266,8 +270,7 @@ class DBStorageHelper:
 
     # Archive methods
     def create_archive(self, user_id: int, ai_name: str, request_id: str, file_name: str, file_path: str) -> Archives:
-        ai_name_crc = zlib.crc32(ai_name.encode())
-        archive = Archives(user_id=user_id, ai_name=ai_name, ai_name_crc=ai_name_crc, request_id=request_id,
+        archive = Archives(user_id=user_id, ai_name=ai_name, request_id=request_id,
                            file_name=file_name, file_path=file_path)
         with get_session() as session:
             session.add(archive)
@@ -282,10 +285,9 @@ class DBStorageHelper:
             return result
 
     def list_archives_by_user_and_ai(self, user_id, ai_name, skip=0, limit=100) -> list[Archives]:
-        ai_name_crc = zlib.crc32(ai_name.encode())
         with get_session() as session:
             stmt = select(Archives).where(
-                Archives.user_id == user_id, Archives.ai_name_crc == ai_name_crc, Archives.is_deleted == 0
+                Archives.user_id == user_id, Archives.ai_name == ai_name, Archives.is_deleted == 0
             ).order_by(
                 Archives.created_at.desc()
             ).offset(skip).limit(limit)
@@ -316,8 +318,7 @@ class DBStorageHelper:
 
     # Result methods
     def create_result(self, user_id, ai_name, request_id, file_name, file_path):
-        ai_name_crc = zlib.crc32(ai_name.encode())
-        result = Results(user_id=user_id, ai_name=ai_name, ai_name_crc=ai_name_crc, request_id=request_id,
+        result = Results(user_id=user_id, ai_name=ai_name, request_id=request_id,
                          file_name=file_name, file_path=file_path)
         with get_session() as session:
             session.add(result)
@@ -337,7 +338,7 @@ class DBStorageHelper:
         ai_name_crc = zlib.crc32(ai_name.encode())
         with get_session() as session:
             stmt = select(Results).where(
-                Results.user_id == user_id, Results.ai_name_crc == ai_name_crc, Results.is_deleted == 0
+                Results.user_id == user_id, Results.ai_name == ai_name, Results.is_deleted == 0
             ).order_by(
                 Results.created_at.desc()
             ).offset(skip).limit(limit)
@@ -367,17 +368,18 @@ class DBStorageHelper:
             return list(results)
 
     # Request methods
-    def create_request(self, user_id: int, request_id: str, status: int, begin: TypedDict,
-                       begin_ainame: str = None) -> Requests:
-        begin_str = json.dumps(begin, ensure_ascii=False)
-        begin_ainame_crc = zlib.crc32(begin_ainame.encode()) if begin_ainame else None
+    def create_request(self, user_id: int, request_id: str, status: int, begin: BaseModel,
+                       begin_ainame: str, root: str, parent: str) -> Requests:
+        begin_str = begin.model_dump_json(ensure_ascii=False)
         request = Requests(
             user_id=user_id,
             request_id=request_id,
             status=status,
             begin=begin_str,
             begin_ainame=begin_ainame,
-            begin_ainame_crc=begin_ainame_crc
+            root=root,
+            parent=parent,
+            is_root=Bool.FALSE.value if root != request_id else Bool.TRUE.value,
         )
         with get_session() as session:
             session.add(request)
@@ -406,30 +408,21 @@ class DBStorageHelper:
     def list_requests_by_user(self, user_id: int, skip=0, limit=100) -> list[Requests]:
         with get_session() as session:
             stmt = select(Requests).where(
-                Requests.user_id == user_id, Requests.is_deleted == 0
+                and_(Requests.user_id == user_id,
+                     Requests.is_root == Bool.TRUE.value,
+                     Requests.is_deleted == 0)
             ).order_by(
                 Requests.created_at.desc()
             ).offset(skip).limit(limit)
             results = session.execute(stmt).scalars().all()
             return list(results)
 
-    def list_requests_by_begin_ainame(self, begin_ainame: str, skip=0, limit=100) -> list[Requests]:
-        begin_ainame_crc = zlib.crc32(begin_ainame.encode())
+    def list_requests_by_root(self, user_id: int, root: str, skip=0, limit=100) -> list[Requests]:
         with get_session() as session:
             stmt = select(Requests).where(
-                Requests.begin_ainame_crc == begin_ainame_crc, Requests.is_deleted == 0
-            ).order_by(
-                Requests.created_at.desc()
-            ).offset(skip).limit(limit)
-            results = session.execute(stmt).scalars().all()
-            return list(results)
-
-    def list_requests_by_user_and_begin_ainame(self, user_id: int, begin_ainame: str, skip=0, limit=100) -> list[
-        Requests]:
-        begin_ainame_crc = zlib.crc32(begin_ainame.encode())
-        with get_session() as session:
-            stmt = select(Requests).where(
-                Requests.user_id == user_id, Requests.begin_ainame_crc == begin_ainame_crc, Requests.is_deleted == 0
+                and_(Requests.user_id == user_id,
+                     Requests.root == root,
+                     Requests.is_deleted == 0)
             ).order_by(
                 Requests.created_at.desc()
             ).offset(skip).limit(limit)
@@ -443,7 +436,9 @@ class DBStorageHelper:
             ).values(status=status)
             result = session.execute(stmt)
             session.commit()
-            return result.rowcount > 0
+
+            rowcount = cast(int, result.rowcount)
+            return rowcount > 0
 
     def update_request_completed_at(self, request_db_id: int) -> bool:
         with get_session() as session:
@@ -452,7 +447,9 @@ class DBStorageHelper:
             ).values(completed_at=datetime.datetime.now(datetime.UTC))
             result = session.execute(stmt)
             session.commit()
-            return result.rowcount > 0
+
+            rowcount = cast(int, result.rowcount)
+            return rowcount > 0
 
     # Upload methods
     def create_upload(self, upload_path: str, user_id: int, origin_name: str, is_public: int = 0) -> Uploads:
@@ -480,7 +477,8 @@ class DBStorageHelper:
             stmt = update(Uploads).where(Uploads.id == upload_id).values(status=status)
             result = session.execute(stmt)
             session.commit()
-            return result.rowcount > 0
+            rowcount = cast(int, result.rowcount)
+            return rowcount > 0
 
     def list_uploads_by_user(self, user_id: int, status: int = None, skip: int = 0, limit: int = 100) -> list[Uploads]:
         with get_session() as session:
@@ -506,4 +504,6 @@ class DBStorageHelper:
             stmt = update(Uploads).where(Uploads.upload_path == upload_path).values(status=status)
             result = session.execute(stmt)
             session.commit()
-            return result.rowcount > 0
+
+            rowcount = cast(int, result.rowcount)
+            return rowcount > 0

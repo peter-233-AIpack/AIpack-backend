@@ -43,14 +43,13 @@ CREATE TABLE `archives` (
   `archive_id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '档案ID，从10000开始',
   `user_id` BIGINT NOT NULL COMMENT '上传者用户ID',
   `ai_name` VARCHAR(255) NOT NULL COMMENT '对应的ai名称',
-  `ai_name_crc` INT NOT NULL COMMENT 'ai_name的CRC32校验值',
   `request_id` VARCHAR(255) NOT NULL COMMENT '对应的request_id',
   `file_name` VARCHAR(255) NOT NULL COMMENT '上传的文件名',
   `file_path` VARCHAR(255) NOT NULL COMMENT '实际的文件名',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '文件上传时间',
   `is_deleted` TINYINT NOT NULL DEFAULT 0 COMMENT '是否删除，0-否，1-是',
   PRIMARY KEY (`archive_id`),
-  KEY `idx_userid_ainame` (`user_id`, `ai_name_crc`, `is_deleted`, `created_at`),
+  KEY `idx_userid_ainame` (`user_id`, `ai_name(30)`, `is_deleted`, `created_at`),
   KEY `idx_userid` (`user_id`, `is_deleted`, `created_at`),
   KEY `idx_reqid` (`user_id`, `request_id`(12), `created_at`),
   KEY `idx_created_at` (`is_deleted`, `created_at`)
@@ -64,14 +63,13 @@ CREATE TABLE `results` (
   `result_id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '结果ID，从10000开始',
   `user_id` BIGINT NOT NULL COMMENT '上传者用户ID',
   `ai_name` VARCHAR(255) NOT NULL COMMENT '对应的ai名称',
-  `ai_name_crc` INT NOT NULL COMMENT 'ai_name的CRC32校验值',
   `request_id` VARCHAR(255) NOT NULL COMMENT '对应的request_id',
   `file_name` VARCHAR(255) NOT NULL COMMENT '上传的文件名',
   `file_path` VARCHAR(255) NOT NULL COMMENT '实际的文件名',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '文件上传时间',
   `is_deleted` TINYINT NOT NULL DEFAULT 0 COMMENT '是否删除，0-否，1-是',
   PRIMARY KEY (`result_id`),
-  KEY `idx_userid_ainame` (`user_id`, `ai_name_crc`, `is_deleted`, `created_at`),
+  KEY `idx_userid_ainame` (`user_id`, `ai_name(30)`, `is_deleted`, `created_at`),
   KEY `idx_userid` (`user_id`, `is_deleted`, `created_at`),
   KEY `idx_reqid` (`user_id`, `request_id`(12), `created_at`),
   KEY `idx_created_at` (`is_deleted`, `created_at`)
@@ -82,22 +80,24 @@ CREATE TABLE `results` (
 -- ----------------------------
 DROP TABLE IF EXISTS `requests`;
 CREATE TABLE `requests` (
-  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '记录ID，从10000开始',
-  `request_id` VARCHAR(255) NOT NULL COMMENT '请求ID，唯一标识一次请求',
-  `user_id` BIGINT NOT NULL COMMENT '用户ID',
-  `status` TINYINT NOT NULL COMMENT '请求状态：0-pending, 1-running, 2-completed, 3-failed, 4-cancelled',
-  `begin` TEXT NOT NULL COMMENT '请求输入数据，存储JSON格式',
-  `begin_ainame` VARCHAR(255) DEFAULT NULL COMMENT '请求使用的AI名称',
-  `begin_ainame_crc` INT DEFAULT NULL COMMENT 'begin_ainame的CRC32校验值',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '请求创建时间',
-  `completed_at` DATETIME DEFAULT NULL COMMENT '请求完成时间（可为空）',
-  `is_deleted` TINYINT NOT NULL DEFAULT 0 COMMENT '是否删除，0-否，1-是',
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '记录ID，从10000开始',
+  `request_id` varchar(255) NOT NULL COMMENT '请求ID，唯一标识一次请求',
+  `user_id` bigint NOT NULL COMMENT '用户ID',
+  `status` tinyint NOT NULL COMMENT '请求状态：0-pending, 1-running, 2-completed, 3-failed, 4-cancelled',
+  `begin` text NOT NULL COMMENT '请求输入数据，存储JSON格式',
+  `begin_ainame` varchar(255) DEFAULT NULL COMMENT '请求使用的AI名称',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '请求创建时间',
+  `completed_at` datetime DEFAULT NULL COMMENT '请求完成时间（可为空）',
+  `is_deleted` tinyint NOT NULL DEFAULT '0' COMMENT '是否删除，0-否，1-是',
+  `is_root` tinyint NOT NULL COMMENT '0 - 不是根节点，1 - 是根节点',
+  `parent` varchar(255) NOT NULL COMMENT '父请求request_id',
+  `root` varchar(255) NOT NULL COMMENT '根请求request_id',
   PRIMARY KEY (`id`),
-  KEY `idx_reqid` (`user_id`, `request_id`(12), `created_at`),
-  KEY `idx_userid` (`user_id`, `is_deleted`, `created_at`),
-  KEY `idx_begin_ainame` (`begin_ainame_crc`, `is_deleted`, `created_at`),
-  KEY `idx_userid_begin_ainame` (`user_id`, `begin_ainame_crc`, `is_deleted`, `created_at`)
-) ENGINE=InnoDB AUTO_INCREMENT=10000 DEFAULT CHARSET=utf8mb4 COMMENT='用户请求元数据表';
+  KEY `idx_reqid` (`user_id`,`request_id`(12),`created_at`),
+  KEY `idx_root` (`user_id`,`is_root`,`is_deleted`,`created_at`),
+  KEY `idx_ainame` (`user_id`,`is_root`,`begin_ainame`(30),`is_deleted`,`created_at`),
+  KEY `idx_rootsource` (`user_id`,`root`(30),`is_deleted`,`created_at`)
+) ENGINE=InnoDB AUTO_INCREMENT=10000 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户请求元数据表'
 
 -- ----------------------------
 -- Table structure for uploads

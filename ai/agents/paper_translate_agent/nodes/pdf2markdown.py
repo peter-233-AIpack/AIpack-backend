@@ -1,19 +1,18 @@
-import os
 import base64
-import shutil
 import time
-import zipfile
 import requests
 from pathlib import Path
-from langgraph.types import Command
-from loguru import logger
 
+from langgraph.runtime import Runtime
+from langgraph.types import Command
+
+from ai.agents.base_agent import BaseContext
 from ai.agents.paper_translate_agent.const import ARCHIVE_MARKDOWN_ZIP_FORMAT, URL_EXPIRE_SEC
-from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTranslateState
+from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTranslateOverallState
 from utils.const import HTTP_METHOD_GET
 from utils.helpers.cos_storage_helper import CosStorageHelper, TencentCloudRegion, CosStorageType
 from utils.helpers.db_storage_helper import DBStorageHelper
-from utils.helpers.local_storage_helper import LocalStorageHelper, LocalStorageType
+from utils.helpers.local_storage_helper import LocalStorageHelper
 from utils.utils import settings, get_uuid, safe_remove_local
 from tencentcloud.common import credential
 from tencentcloud.common.exception.tencent_cloud_sdk_exception import TencentCloudSDKException
@@ -51,7 +50,7 @@ def download_zip(url: str, save_path: str):
         file.write(response.content)
 
 
-def pdf2markdown(state: PaperTranslateState) -> Command:
+def pdf2markdown(state: PaperTranslateOverallState, runtime: Runtime[BaseContext]) -> Command:
     """
     PDF转Markdown节点，将PDF文件转换为Markdown格式
 
@@ -63,9 +62,9 @@ def pdf2markdown(state: PaperTranslateState) -> Command:
     """
 
     # 获取输入参数
-    userid = state['_global_user_id']
-    ainame = state['_global_ai_name']
-    requestid = state['_global_request_id']
+    user_id = runtime.context.user_id
+    ai_name = runtime.context.ai_name
+    request_id = runtime.context.request_id
     pdf_cos_id = state.get("pdf_cos_id")
     if not pdf_cos_id:
         raise ValueError("pdf_cos_id is required")
@@ -73,7 +72,7 @@ def pdf2markdown(state: PaperTranslateState) -> Command:
     db_helper = DBStorageHelper()
     local_helper = LocalStorageHelper()
 
-    local_helper.log(requestid, "pdf2markdown start.")
+    local_helper.log(request_id, "pdf2markdown start.")
 
     # 执行PDF到Markdown的转换
     try:
@@ -89,12 +88,12 @@ def pdf2markdown(state: PaperTranslateState) -> Command:
         db_file = db_helper.get_file_by_id(pdf_cos_id)
         if not db_file:
             raise FileNotFoundError(f"COS 中未找到文件: id={pdf_cos_id}")
-        if db_file.user_id != state['_global_user_id']:
-            raise PermissionError(f"用户{state['_global_user_id']} 在COS中没有文件: id={pdf_cos_id}")
+        if db_file.user_id != user_id:
+            raise PermissionError(f"用户{user_id} 在COS中没有文件: id={pdf_cos_id}")
         if db_file.is_public != 0:
             raise PermissionError(f"文件{pdf_cos_id}的输入需要来自于 COS Private")
         pdf_presigned_url = cos_helper.get_presigned_url(
-            CosStorageType.PRIVATE, userid, ainame, db_file.file_path, HTTP_METHOD_GET, URL_EXPIRE_SEC
+            CosStorageType.PRIVATE, user_id, ai_name, db_file.file_path, HTTP_METHOD_GET, URL_EXPIRE_SEC
         )
 
         # 创建文档重建任务
@@ -102,7 +101,7 @@ def pdf2markdown(state: PaperTranslateState) -> Command:
         req1.FileType = "PDF"
         req1.FileUrl = pdf_presigned_url
         resp1 = client.CreateReconstructDocumentFlow(req1)
-        local_helper.log(requestid, f"CreateReconstructDocumentFlow resp: {resp1}")
+        local_helper.log(request_id, f"CreateReconstructDocumentFlow resp: {resp1}")
 
         # 获取任务结果
         resp2 = None
@@ -111,7 +110,7 @@ def pdf2markdown(state: PaperTranslateState) -> Command:
             req2 = models.GetReconstructDocumentResultRequest()
             req2.TaskId = resp1.TaskId
             resp2 = client.GetReconstructDocumentResult(req2)
-            local_helper.log(requestid, f"GetReconstructDocumentResult resp: {resp2}")
+            local_helper.log(request_id, f"GetReconstructDocumentResult resp: {resp2}")
 
             if resp2 is not None and resp2.Status in end_status:
                 break
@@ -128,30 +127,30 @@ def pdf2markdown(state: PaperTranslateState) -> Command:
         zip_local_path = Path(tmp_root) / zip_filename
 
         download_zip(zip_url, str(zip_local_path))
-        local_helper.log(requestid, "zip download to tmp_dir success.")
+        local_helper.log(request_id, "zip download to tmp_dir success.")
 
         with open(zip_local_path, 'rb') as zip_file:
             zip_data = zip_file.read()
-        cos_filename = ARCHIVE_MARKDOWN_ZIP_FORMAT.format(requestid=requestid)
-        cos_helper.store(CosStorageType.ARCHIVE, userid, ainame, cos_filename, zip_data)
-        local_helper.log(requestid, f"zip file {cos_filename} upload to cos success.")
+        cos_filename = ARCHIVE_MARKDOWN_ZIP_FORMAT.format(request_id=request_id)
+        cos_helper.store(CosStorageType.ARCHIVE, user_id, ai_name, cos_filename, data=zip_data)
+        local_helper.log(request_id, f"zip file {cos_filename} upload to cos success.")
         db_helper.create_archive(
-            userid, ainame, requestid, cos_filename, cos_filename,
+            user_id, ai_name, request_id, cos_filename, cos_filename,
         )
-        local_helper.log(requestid, f"create archive {cos_filename} success in db.")
+        local_helper.log(request_id, f"create archive {cos_filename} success in db.")
 
         # 删除临时目录
         safe_remove_local(tmp_root, str(zip_local_path))
-        local_helper.log(requestid, "zip_file and pdf removal success.")
+        local_helper.log(request_id, "zip_file and pdf removal success.")
 
     except TencentCloudSDKException as err:
-        local_helper.log(requestid, f"腾讯云API调用失败: {err}")
+        local_helper.log(request_id, f"腾讯云API调用失败: {err}")
         raise err
     except Exception as err:
-        local_helper.log(requestid, f"PDF转Markdown过程中发生错误: {err}")
+        local_helper.log(request_id, f"PDF转Markdown过程中发生错误: {err}")
         raise err
 
-    local_helper.log(requestid, "pdf2markdown end.")
+    local_helper.log(request_id, "pdf2markdown end.")
     return Command(
         update={
             "task_id": resp1.TaskId,

@@ -1,17 +1,23 @@
-from utils.const import HOUR_SEC, MINUTE_SEC
+from utils.const import MINUTE_SEC
 
+# state version
+PAPER_TRANSLATE_STATE_VERSION = "1.0.0"
+
+# node名称
 PDF2MARKDOWN = "pdf2markdown"
 MARKDOWN_PREPARATION = "markdown_preparation"
-TRANSLATER = "translater"
+TRANSLATOR = "translator"
 TRANSLATED_AGGREGATOR = "translated_aggregator"
 
-# LLM组常量
+# node LLM group
 TRANSLATER_LLM_GROUP = "grok4-fast"
 
-# 命名常量
-ARCHIVE_MARKDOWN_ZIP_FORMAT = "{requestid}-markdown_pack.zip"
-RESULT_FORMAT = "{requestid}-result.md"
-
-# 时间常量
+# 常量
 URL_EXPIRE_SEC = 5 * MINUTE_SEC
 
+# 文件命名
+ARCHIVE_MARKDOWN_ZIP_FORMAT = "{request_id}-markdown_pack.zip"
+RESULT_FORMAT = "{request_id}-result.md"
+
+# prompt路径
+TRANSLATOR_PROMPT = "paper_translate_agent/translator.md"

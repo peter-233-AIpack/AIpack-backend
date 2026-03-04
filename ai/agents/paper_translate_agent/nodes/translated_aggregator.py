@@ -1,8 +1,8 @@
-from langchain_openai import ChatOpenAI
+from langgraph.runtime import Runtime
 from langgraph.types import Command
-from loguru import logger
 
-from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTranslateState
+from ai.agents.base_agent import BaseContext
+from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTranslateOverallState
 from utils.helpers.local_storage_helper import LocalStorageHelper
 
 
@@ -28,7 +28,7 @@ def generate_translated_text(translated_paragraphs) -> str:
     return "\n\n".join(content_list)
 
 
-def translated_aggregator(state: PaperTranslateState) -> Command:
+def translated_aggregator(state: PaperTranslateOverallState, runtime: Runtime[BaseContext]) -> Command:
     """
     翻译聚合节点，按照id顺序拼接翻译后的段落
     
@@ -38,20 +38,20 @@ def translated_aggregator(state: PaperTranslateState) -> Command:
     Returns:
         Command: 更新状态的命令
     """
-    requestid = state.get("_global_request_id")
+    request_id = runtime.context.request_id
     local_helper = LocalStorageHelper()
 
-    local_helper.log(requestid, "translated_aggregator start.")
+    local_helper.log(request_id, "translated_aggregator start.")
     
     # 获取翻译后的段落列表
     translated_paragraphs = state.get("translated_paragraphs", [])
-    local_helper.log(requestid, f"translated_aggregator, paragraphs count: {len(translated_paragraphs)}")
+    local_helper.log(request_id, f"translated_aggregator, paragraphs count: {len(translated_paragraphs)}")
     
     # 生成拼接后的翻译文本
     translated_text = generate_translated_text(translated_paragraphs)
     
-    local_helper.log(requestid, f"translated_aggregator, total length: {len(translated_text)}")
-    local_helper.log(requestid, "translated_aggregator end.")
+    local_helper.log(request_id, f"translated_aggregator, total length: {len(translated_text)}")
+    local_helper.log(request_id, "translated_aggregator end.")
     
     return Command(
         update={

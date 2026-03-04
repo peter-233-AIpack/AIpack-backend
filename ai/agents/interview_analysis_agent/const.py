@@ -1,25 +1,30 @@
 from utils.const import MINUTE_SEC, SECOND_SEC
 
-# 语音识别节点
-SPEECH_RECOGNITION = "speech_recognition"
-SENSITIVE_ELIMINATOR = "sensitive_eliminator"
-TRANSCRIBE_POLISH_EXECUTOR = "transcribe_polish_executor"
-TRANSCRIBE_FORMATTER = "transcribe_formatter"
-QUESTION_EXTRACTOR = "question_extractor"
-ANSWER_CHECKER = "answer_checker"
+# state version
+INTERVIEW_ANALYSIS_STATE_VERSION = "1.0.0"
+
+# node名称
+ANSWER_EVALUATOR = "answer_evaluator"
 DOCUMENT_AGGREGATOR = "document_aggregator"
+QUESTION_EXTRACTOR = "question_extractor"
+TRANSCRIBE_EXECUTOR = "transcribe_executor"
+TRANSCRIBE_FORMATTER = "transcribe_formatter"
 
-# 模型使用
-SENSITIVE_ELIMINATOR_LLM_GROUP = "grok4-fast"
+# node LLM group
 TRANSCRIBE_FORMATTER_LLM_GROUP = "gemini-2.5-flash"
-QUESTION_EXTRACTOR_LLM_GROUP = "grok4-fast"
-ANSWER_CHECKER_LLM_GROUP = "grok4-fast"
+QUESTION_EXTRACTOR_LLM_GROUP = "gemini-2.5-flash"
+ANSWER_EVALUATOR_LLM_GROUP = "grok4-fast"
 
-# 时间常量
+# 常量
 URL_EXPIRE_SEC = 30 * MINUTE_SEC
 POLLING_QUERY_INTERVAL_SEC = 30 * SECOND_SEC
 
-# 命名规范
+# 文件命名
 TRANSCRIPT_RAW_FILENAME = "{}-raw-transcript.txt"
 TRANSCRIPT_POLISHED_FILENAME = "{}-polished-transcript.txt"
 RESULT_FORMAT = "{requestid}-result.md"
+
+# prompt路径
+TRANSCRIBE_FORMATTER_PROMPT = "interview_analysis_agent/transcribe_format.md"
+QUESTION_EXTRACTOR_PROMPT = "interview_analysis_agent/question_extract.md"
+ANSWER_EVALUATOR_PROMPT = "interview_analysis_agent/answer_evaluator.md"

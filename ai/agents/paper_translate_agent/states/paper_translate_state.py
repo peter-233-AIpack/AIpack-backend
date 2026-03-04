@@ -1,38 +1,36 @@
 import operator
 from typing import List
 
+from pydantic import BaseModel, Field
 from typing_extensions import TypedDict, Annotated
 
-from ai.agents.base_agent import BaseState
 
-
-class Paragraph(TypedDict):
+class Paragraph(BaseModel):
     """段落类"""
-    # 段落内容
-    id: Annotated[int, ...]
-    content: Annotated[str, ...]
+    id: Annotated[int, ...] = Field(default=-1, description="段落ID")
+    content: Annotated[str, ...] = Field(default="", description="段落内容")
 
 
-class ParagraphState(BaseState):
+class ParagraphWorkerState(BaseModel):
     """段落状态类"""
-    # 段落内容
-    paragraph: Annotated[Paragraph, ...]
+    paragraph: Annotated[Paragraph, ...] = Field(default=Paragraph(), description="段落状态")
 
 
-class PaperTranslateState(BaseState):
+class PaperTranslateOverallState(BaseModel):
     """论文翻译状态类"""
-    # PDF文件在COS Private的ID(input)
-    pdf_cos_id: Annotated[int, ...]
+    pdf_cos_id: Annotated[int, ...] = Field(default=-1, description="PDF文件在COS Private的ID")
+    task_id: Annotated[str, ...] = Field(default="", description="任务ID")
+    markdown_content: Annotated[str, ...] = Field(default="", description="转换后的Markdown内容")
+    translated_paragraphs: Annotated[List[Paragraph], operator.add] = Field(default_factory=list,
+                                                                            description="翻译后的段落列表")
+    translated_text: Annotated[str, ...] = Field(default="", description="翻译后的文本")
 
-    # 任务ID（用于腾讯云API）
-    task_id: Annotated[str, ...]
 
-    # 转换后的Markdown内容
-    markdown_content: Annotated[str, ...]
+class PaperTranslateInputState(BaseModel):
+    """论文翻译输入状态类"""
+    pdf_cos_id: Annotated[int, ...] = Field(default=-1, description="PDF文件在COS Private的ID")
 
-    # 翻译后的段落列表
-    translated_paragraphs: Annotated[List[Paragraph], operator.add]
 
-    # 翻译后的文本
-    translated_text: Annotated[str, ...]
-
+class PaperTranslateOutputState(BaseModel):
+    """论文翻译输出状态类"""
+    translated_text: Annotated[str, ...] = Field(default="", description="翻译后的文本")

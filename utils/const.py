@@ -1,4 +1,8 @@
 # 时间单位转换
+from typing import TypeVar, TypedDict
+
+from pydantic import BaseModel
+
 SECOND_SEC = 1
 MINUTE_SEC = 60 * SECOND_SEC
 HOUR_SEC = 60 * MINUTE_SEC
@@ -17,5 +21,12 @@ KB = 1024 * BYTE
 MB = 1024 * KB
 GB = 1024 * MB
 
+# 字符串相关
+EMPTY_STR = ''
 
-
+# 类型相关
+OverallStateT = TypeVar('OverallStateT', bound=BaseModel)
+InputStateT = TypeVar('InputStateT', bound=BaseModel)
+OutputStateT = TypeVar('OutputStateT', bound=BaseModel)
+ContextT = TypeVar('ContextT', bound=BaseModel)
+TypeDictT = TypeVar('TypeDictT') # bound by TypedDict

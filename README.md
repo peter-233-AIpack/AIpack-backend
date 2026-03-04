@@ -72,7 +72,6 @@
 | `archive_id`  | `int64`        | 档案ID，从10000开始    |
 | `user_id`     | `int64`        | 上传者用户ID          |
 | `ai_name`     | `VARCHAR(255)` | 对应的ai名称          |
-| `ai_name_crc` | `INT`          | ai_name的CRC32校验值 |
 | `request_id`  | `VARCHAR(255)` | 对应的request_id    |
 | `file_name`   | `VARCHAR(255)` | 上传的文件名           |
 | `file_path`   | `VARCHAR(255)` | 实际的文件名           |
@@ -82,7 +81,7 @@
 | Index Name          | Index Type    | Fields                                               |
 |---------------------|---------------|------------------------------------------------------|
 | `PRIMARY`           | `PRIMARY KEY` | `archive_id`                                         |
-| `idx_userid_ainame` | `INDEX`       | `user_id`, `ai_name_crc`, `is_deleted`, `created_at` |
+| `idx_userid_ainame` | `INDEX`       | `user_id`, `ai_name(30)`, `is_deleted`, `created_at` |
 | `idx_userid`        | `INDEX`       | `user_id`, `is_deleted`, `created_at`                |
 | `idx_reqid`         | `INDEX`       | `user_id`, `request_id(12)`, `created_at`            |
 | `idx_created_at`    | `INDEX`       | `is_deleted`, `created_at`                           |
@@ -96,7 +95,6 @@
 | `result_id`   | `int64`        | 结果ID，从10000开始    |
 | `user_id`     | `int64`        | 上传者用户ID          |
 | `ai_name`     | `VARCHAR(255)` | 对应的ai名称          |
-| `ai_name_crc` | `INT`          | ai_name的CRC32校验值 |
 | `request_id`  | `VARCHAR(255)` | 对应的request_id    |
 | `file_name`   | `VARCHAR(255)` | 上传的文件名           |
 | `file_path`   | `VARCHAR(255)` | 实际的文件名           |
@@ -106,7 +104,7 @@
 | Index Name          | Index Type    | Fields                                               |
 |---------------------|---------------|------------------------------------------------------|
 | `PRIMARY`           | `PRIMARY KEY` | `result_id`                                          |
-| `idx_userid_ainame` | `INDEX`       | `user_id`, `ai_name_crc`, `is_deleted`, `created_at` |
+| `idx_userid_ainame` | `INDEX`       | `user_id`, `ai_name(30)`, `is_deleted`, `created_at` |
 | `idx_userid`        | `INDEX`       | `user_id`, `is_deleted`, `created_at`                |
 | `idx_reqid`         | `INDEX`       | `user_id`, `request_id(12)`, `created_at`            |
 | `idx_created_at`    | `INDEX`       | `is_deleted`, `created_at`                           |
@@ -115,26 +113,28 @@
 
 记录用户请求的元数据信息，用于跟踪和管理用户的AI服务请求。
 
-| field_name         | field_type     | description                                                   |
-|--------------------|----------------|---------------------------------------------------------------|
-| `id`               | `int64`        | 记录ID，从10000开始                                                 |
-| `request_id`       | `VARCHAR(255)` | 请求ID，唯一标识一次请求                                                 |
-| `user_id`          | `int64`        | 用户ID                                                          |
-| `status`           | `TINYINT`      | 请求状态：0-pending, 1-running, 2-completed, 3-failed, 4-cancelled |
-| `begin`            | `TEXT`         | 请求输入数据，存储JSON格式                                               |
-| `begin_ainame`     | `VARCHAR(255)` | 请求使用的AI名称                                                     |
-| `begin_ainame_crc` | `INT`          | begin_ainame的CRC32校验值                                         |
-| `created_at`       | `datetime`     | 请求创建时间                                                        |
-| `completed_at`     | `datetime`     | 请求完成时间（可为空）                                                   |
-| `is_deleted`       | `TINYINT`      | 是否删除，0-否，1-是                                                  |
+| field_name     | field_type     | description                                                   |
+|----------------|----------------|---------------------------------------------------------------|
+| `id`           | `int64`        | 记录ID，从10000开始                                                 |
+| `request_id`   | `VARCHAR(255)` | 请求ID，唯一标识一次请求                                                 |
+| `user_id`      | `int64`        | 用户ID                                                          |
+| `status`       | `TINYINT`      | 请求状态：0-pending, 1-running, 2-completed, 3-failed, 4-cancelled |
+| `begin`        | `TEXT`         | 请求输入数据，存储JSON格式                                               |
+| `begin_ainame` | `VARCHAR(255)` | 请求使用的AI名称                                                     |
+| `created_at`   | `datetime`     | 请求创建时间                                                        |
+| `completed_at` | `datetime`     | 请求完成时间（可为空）                                                   |
+| `is_deleted`   | `TINYINT`      | 是否删除，0-否，1-是                                                  |
+| `is_root`      | `TINYINT`      | 是否根请求，0-否，1-是                                                 |
+| `parent`       | `VARCHAR(255)` | 父请求request_id                                                 |
+| `root`         | `VARCHAR(255)` | 根请求request_id                                                 |
 
-| Index Name                | Index Type    | Fields                                                    |
-|---------------------------|---------------|-----------------------------------------------------------|
-| `PRIMARY`                 | `PRIMARY KEY` | `id`                                                      |
-| `idx_reqid`               | `INDEX`       | `user_id`, `request_id(12)`, `created_at`                 |
-| `idx_userid`              | `INDEX`       | `user_id`, `is_deleted`, `created_at`                     |
-| `idx_begin_ainame`        | `INDEX`       | `begin_ainame_crc`, `is_deleted`, `created_at`            |
-| `idx_userid_begin_ainame` | `INDEX`       | `user_id`, `begin_ainame_crc`, `is_deleted`, `created_at` |
+| Index Name       | Index Type    | Fields                                                           |
+|------------------|---------------|------------------------------------------------------------------|
+| `PRIMARY`        | `PRIMARY KEY` | `id`                                                             |
+| `idx_reqid`      | `INDEX`       | `user_id`, `request_id(12)`, `created_at`                        |
+| `idx_ainame`     | `INDEX`       | `user_id`, `is_root`, `begin_ainame`, `is_deleted`, `created_at` |
+| `idx_root`       | `INDEX`       | `user_id`, `is_root`, `is_deleted`, `created_at`                 |
+| `idx_rootsource` | `INDEX`       | `user_id`, `root`, `is_deleted`, `created_at`                    |   
 
 #### 1.3.7 uploads
 
