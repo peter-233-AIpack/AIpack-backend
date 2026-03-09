@@ -11,7 +11,6 @@
 
 | 存储名称             | 功能        | 说明                                         | 文件命名方式                                   | 
 |------------------|-----------|--------------------------------------------|------------------------------------------|
-| log_cos_root     | 日志cos缓存   | 所有日志在一个文件中，从本地日志来，每天上传一次                   | yyyyMMdd-{type}.log                      |
 | result_cos_root  | 用户数据cos缓存 | 先user_id，然后再按照ai_name进行划分。这个只保存用户每次的结果     | user_id/ai_name/requestid-fixname.suffix |
 | archive_cos_root | 中间数据cos缓存 | 先user_id，然后再按照ai_name进行划分。这个只保存运行中间需要存档的数据 | user_id/ai_name/requestid-fixname.suffix |
 | direct_cos_root  | 公共数据访问    | 所有数据都可以直接访问                                | uuid.suffix                              |

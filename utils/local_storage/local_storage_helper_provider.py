@@ -1,0 +1,30 @@
+from utils.local_storage.base_local_storage_helper import BaseLocalStorageHelper, BaseLocalStorageHelperBuilder
+from utils.local_storage.local_storage_helper_v1 import LocalStorageHelperV1Builder
+from utils.misc.exceptions import HelperNotFound
+
+builders: tuple[BaseLocalStorageHelperBuilder, ...] = (
+    LocalStorageHelperV1Builder(),
+)
+
+name_builder_dict = {}
+for builder in builders:
+    name_builder_dict[builder.name()] = builder
+
+
+class LocalStorageHelperProvider:
+    @staticmethod
+    def get_helper(helper_name: str) -> BaseLocalStorageHelper:
+        """
+        获取指定名称的本地存储助手实例。
+
+        Args:
+            helper_name: 本地存储助手的名称。
+
+        Returns:
+            对应的本地存储助手实例。
+
+        """
+        if helper_name not in name_builder_dict:
+            raise HelperNotFound(f"未找到名称为{helper_name}的本地存储助手")
+        builder = name_builder_dict[helper_name]
+        return builder.create()

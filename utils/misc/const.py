@@ -1,6 +1,5 @@
 # 时间单位转换
-from typing import TypeVar, TypedDict
-
+from typing import TypeVar
 from pydantic import BaseModel
 
 SECOND_SEC = 1
@@ -25,8 +24,17 @@ GB = 1024 * MB
 EMPTY_STR = ''
 
 # 类型相关
+## ai状态相关
 OverallStateT = TypeVar('OverallStateT', bound=BaseModel)
 InputStateT = TypeVar('InputStateT', bound=BaseModel)
 OutputStateT = TypeVar('OutputStateT', bound=BaseModel)
 ContextT = TypeVar('ContextT', bound=BaseModel)
-TypeDictT = TypeVar('TypeDictT') # bound by TypedDict
+TypeDictT = TypeVar('TypeDictT')  # bound by TypedDict
+
+## 数据库相关
+UserDBSchemaT = TypeVar('UserDBSchemaT')
+FileDBSchemaT = TypeVar('FileDBSchemaT')
+ArchiveDBSchemaT = TypeVar('ArchiveDBSchemaT')
+ResultDBSchemaT = TypeVar('ResultDBSchemaT')
+RequestDBSchemaT = TypeVar('RequestDBSchemaT')
+UploadDBSchemaT = TypeVar('UploadDBSchemaT')
