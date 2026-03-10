@@ -1,6 +1,5 @@
 import json
 import os
-import shutil
 import uuid
 from pathlib import Path
 from typing import Type, get_type_hints
@@ -76,28 +75,6 @@ def parse_filepath(filepath: str) -> tuple[str, str, str]:
         filename = filename[:-len(suffixes)]
 
     return base_dir, filename, suffixes
-
-
-def safe_remove_local(base_dir: str, fpath: str) -> None:
-    """
-    删除解压目录
-
-    Args:
-        base_dir: 基础目录路径
-        fpath: 要删除的文件/目录路径
-
-    """
-    # 检查路径是否在基础目录下
-    if not fpath.startswith(base_dir):
-        raise ValueError(f"文件路径 {fpath} 不在基础目录 {base_dir} 下")
-
-    if not os.path.exists(fpath):
-        raise ValueError(f"文件路径 {fpath} 不存在")
-
-    if os.path.isdir(fpath):
-        shutil.rmtree(fpath)
-    else:
-        os.remove(fpath)
 
 
 def make_typedict(cls: Type[TypeDictT], **kargs) -> TypeDictT:

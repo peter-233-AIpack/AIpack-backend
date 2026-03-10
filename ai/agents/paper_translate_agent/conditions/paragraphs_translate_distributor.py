@@ -1,4 +1,3 @@
-import logging
 from typing import List
 
 from langgraph.runtime import Runtime
@@ -8,7 +7,6 @@ from ai.agents.base_agent import BaseContext
 from ai.agents.paper_translate_agent.const import TRANSLATOR
 from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTranslateOverallState, Paragraph, \
     ParagraphWorkerState
-from utils.helpers.local_storage_helper import LocalStorageHelper
 
 
 def paragraphs_translate_distributor(state: PaperTranslateOverallState, runtime: Runtime[BaseContext]) -> List[Send]:
@@ -21,22 +19,13 @@ def paragraphs_translate_distributor(state: PaperTranslateOverallState, runtime:
     Returns:
         List[Send]: 发送给TRANSLATER节点的任务列表
     """
-    request_id = runtime.context.request_id
-
-    local_helper = LocalStorageHelper()
-
-    local_helper.log(request_id, "paragraph translate distributor start.")
-
     # 获取markdown_content
     markdown_content = state.get("markdown_content")
     if not markdown_content:
-        local_helper.log(request_id, "markdown_content is required", logging.ERROR)
-        local_helper.log(request_id, "paragraph translate distributor end with error.")
         return []
 
     # 按空行分割段落
     raw_paragraphs = markdown_content.split('\n\n')
-    local_helper.log(request_id, f"paragraph translate distributor, raw_paragraphs count: {len(raw_paragraphs)}")
 
     # 合并段落，使每段字符数小于MAX_TOKENS
     merged_paragraphs = []
@@ -68,10 +57,6 @@ def paragraphs_translate_distributor(state: PaperTranslateOverallState, runtime:
     # 添加最后一个chunk
     if current_chunk.strip():
         merged_paragraphs.append(current_chunk.strip())
-
-    local_helper.log(request_id, f"paragraph translate distributor, merged_paragraphs count: {len(merged_paragraphs)}")
-
-    local_helper.log(request_id, "paragraph translate distributor end.")
 
     # 为每个段落创建Send任务
     return [Send(

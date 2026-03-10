@@ -1,4 +1,4 @@
-from utils.const import MINUTE_SEC, SECOND_SEC
+from utils.misc.const import MINUTE_SEC, SECOND_SEC
 
 # state version
 INTERVIEW_ANALYSIS_STATE_VERSION = "1.0.0"
@@ -28,3 +28,8 @@ RESULT_FORMAT = "{requestid}-result.md"
 TRANSCRIBE_FORMATTER_PROMPT = "interview_analysis_agent/transcribe_format.md"
 QUESTION_EXTRACTOR_PROMPT = "interview_analysis_agent/question_extract.md"
 ANSWER_EVALUATOR_PROMPT = "interview_analysis_agent/answer_evaluator.md"
+
+# utils组常量
+LOCAL_STORAGE_HELPER_TYPE = "v1"
+DB_STORAGE_HELPER_TYPE = "mysql"
+CHECKPOINT_SAVER_TYPE = "mysql"

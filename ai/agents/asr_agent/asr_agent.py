@@ -5,16 +5,19 @@ from langgraph.constants import START, END
 from langgraph.graph.state import CompiledStateGraph, StateGraph
 
 from ai.agents.asr_agent.conditions.assign_polish_workers import assign_polish_workers
-from ai.agents.asr_agent.const import TRANSCRIBE, CLEAN_AND_SPLIT, POLISHER, POLISH_AGGREGATOR, RESULT_FILENAME
+from ai.agents.asr_agent.const import TRANSCRIBE, CLEAN_AND_SPLIT, POLISHER, POLISH_AGGREGATOR, RESULT_FILENAME, \
+    CHECKPOINT_SAVER_TYPE, LOCAL_STORAGE_HELPER_TYPE
 from ai.agents.asr_agent.nodes.clean_and_split import clean_and_split
 from ai.agents.asr_agent.nodes.polish_aggregator import polish_aggregator
 from ai.agents.asr_agent.nodes.polisher import polisher
 from ai.agents.asr_agent.nodes.transcribe import transcribe
 from ai.agents.asr_agent.state.asr_state import ASROverallState, ASRInputState, ASROutputState
 from ai.agents.base_agent import BaseAgent, BaseContext, RunnableConfigConfigurable
-from utils.const import OverallStateT, InputStateT, OutputStateT
-from utils.helpers.local_storage_helper import LocalStorageHelper, LocalStorageType
-from utils.utils import get_saver, get_uuid
+from utils.checkpoint_saver.cs_provider import CheckpointSaverProvider
+from utils.local_storage.base_local_storage_helper import LocalStorageType
+from utils.local_storage.local_storage_helper_provider import LocalStorageHelperProvider
+from utils.misc.const import OverallStateT, InputStateT, OutputStateT
+from utils.misc.msic import get_uuid
 
 
 class ASRAgent(BaseAgent[ASROverallState, ASRInputState, ASROutputState]):
@@ -44,7 +47,7 @@ class ASRAgent(BaseAgent[ASROverallState, ASRInputState, ASROutputState]):
         agent_builder.add_edge(POLISHER, POLISH_AGGREGATOR)
         agent_builder.add_edge(POLISH_AGGREGATOR, END)
 
-        checkpointer = get_saver("mysql")
+        checkpointer = CheckpointSaverProvider.get_saver(CHECKPOINT_SAVER_TYPE)
         agent = agent_builder.compile(
             checkpointer=checkpointer
         )
@@ -55,7 +58,7 @@ class ASRAgent(BaseAgent[ASROverallState, ASRInputState, ASROutputState]):
     def _state_to_output(self, state: ASROutputState, context: BaseContext, config: RunnableConfig,
                          configurable: RunnableConfigConfigurable) -> dict[str, str]:
         transcript_doc = state.final_transcript
-        local_helper = LocalStorageHelper()
+        local_helper = LocalStorageHelperProvider.get_helper(LOCAL_STORAGE_HELPER_TYPE)
 
         # 保存数据到临时存储
         local_filename = f"{get_uuid()}.tmp"

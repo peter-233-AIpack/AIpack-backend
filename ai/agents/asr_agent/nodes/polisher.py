@@ -2,7 +2,8 @@ from langgraph.types import Command
 
 from ai.agents.asr_agent.const import TRANSCRIBE_POLISH_LLM_GROUP, TRANSCRIBE_POLISH_PROMPT_PATH
 from ai.agents.asr_agent.state.asr_state import PolishWorkerState, Segment
-from utils.utils import get_llm, load_prompt, return_llm
+from utils.llm.llm_provider import LLMProvider
+from utils.misc.msic import load_prompt
 
 
 def polisher(state: PolishWorkerState) -> Command:
@@ -19,12 +20,11 @@ def polisher(state: PolishWorkerState) -> Command:
     text = segment.text
 
     # 润色段落
-    llm = get_llm(TRANSCRIBE_POLISH_LLM_GROUP)
+    llm = LLMProvider.get_llm(TRANSCRIBE_POLISH_LLM_GROUP)
     prompt = load_prompt(TRANSCRIBE_POLISH_PROMPT_PATH, input=text)
     result = llm.invoke(
         prompt
     )
-    return_llm(TRANSCRIBE_POLISH_LLM_GROUP)
 
     polished_transcript = result.content.strip()
 

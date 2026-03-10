@@ -8,6 +8,11 @@ from tencentcloud.common.credential import Credential
 from utils.asr.base_asr_helper import BaseAsrHelper, BaseAsrHelperBuilder, AsrResult, AsrStatus
 from utils.misc.const import MB
 from utils.misc.exceptions import ParamsInvalid
+from utils.misc.settings import settings
+
+secret_id = settings.tencent_cloud.secret_id
+secret_key = settings.tencent_cloud.secret_key
+region = "ap-beijing"
 
 
 class TencentAsrHelper(BaseAsrHelper):
@@ -17,18 +22,11 @@ class TencentAsrHelper(BaseAsrHelper):
     """
 
     def __init__(self, **kwargs):
-        """
-        kwargs:
-            secret_id: str
-            secret_key: str
-            token: str
-            region: str
-        """
         super().__init__(**kwargs)
-        self.secret_id = kwargs.get("secret_id")
-        self.secret_key = kwargs.get("secret_key")
-        self.token = kwargs.get("token", None)
-        self.region = kwargs.get("region")
+        self.secret_id = secret_id
+        self.secret_key = secret_key
+        self.token = None
+        self.region = region
         self.credential = Credential(self.secret_id, self.secret_key, self.token)
         self.client = AsrClient(self.credential, self.region)
 
@@ -80,7 +78,7 @@ class TencentAsrHelper(BaseAsrHelper):
         return final_res
 
 
-kwargs_helper_dict: dict[dict[str, Any], TencentAsrHelper] = dict()
+helper = TencentAsrHelper()
 
 
 class TencentAsrHelperBuilder(BaseAsrHelperBuilder):
@@ -90,6 +88,4 @@ class TencentAsrHelperBuilder(BaseAsrHelperBuilder):
 
     @override
     def create(self, **kwargs) -> BaseAsrHelper:
-        if kwargs in kwargs_helper_dict:
-            kwargs_helper_dict[kwargs] = TencentAsrHelper(**kwargs)
-        return kwargs_helper_dict[kwargs]
+        return helper

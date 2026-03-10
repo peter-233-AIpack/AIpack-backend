@@ -7,8 +7,15 @@ from tencentcloud.lkeap.v20240522.lkeap_client import LkeapClient
 
 from utils.misc.const import MB
 from utils.misc.exceptions import ParamsInvalid
+from utils.misc.settings import settings
 from utils.pdf_converter.base_pdf_converter import BasePdfConverterBuilder, BasePdfConverter, PDFConvertResult, \
     PDFConvertStatus
+
+
+secret_id = settings.tencent_cloud.secret_id
+secret_key = settings.tencent_cloud.secret_key
+token = None
+region = "ap-guangzhou"
 
 
 # https://cloud.tencent.com/document/product/1772/115345
@@ -18,10 +25,10 @@ class TencentPdfConverter(BasePdfConverter):
         kwargs: secret_id, secret_key, token, region
         """
         super().__init__(**kwargs)
-        self.secret_id = kwargs.get("secret_id")
-        self.secret_key = kwargs.get("secret_key")
-        self.token = kwargs.get("token", None)
-        self.region = kwargs.get("region")
+        self.secret_id = secret_id
+        self.secret_key = secret_key
+        self.token = token
+        self.region = region
         self.credential = Credential(self.secret_id, self.secret_key, self.token)
         self.client = LkeapClient(self.credential, self.region)
 
@@ -64,9 +71,7 @@ class TencentPdfConverter(BasePdfConverter):
         )
         return final_res
 
-
-kwargs_converter_dict: dict[dict[str, Any], TencentPdfConverter] = dict()
-
+converter = TencentPdfConverter()
 
 class TencentPdfConverterBuilder(BasePdfConverterBuilder):
     @override
@@ -75,9 +80,4 @@ class TencentPdfConverterBuilder(BasePdfConverterBuilder):
 
     @override
     def create(self, **kwargs) -> BasePdfConverter:
-        """
-        kwargs: secret_id, secret_key, token, region
-        """
-        if kwargs not in kwargs_converter_dict:
-            kwargs_converter_dict[kwargs] = TencentPdfConverter(**kwargs)
-        return kwargs_converter_dict[kwargs]
+        return converter

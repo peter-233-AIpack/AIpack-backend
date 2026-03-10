@@ -5,12 +5,16 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command
 
 from ai.agents.base_agent import BaseContext
-from ai.agents.paper_translate_agent.const import ARCHIVE_MARKDOWN_ZIP_FORMAT
+from ai.agents.paper_translate_agent.const import ARCHIVE_MARKDOWN_ZIP_FORMAT, LOCAL_STORAGE_HELPER_TYPE, \
+    COS_STORAGE_HELPER_TYPE, DB_STORAGE_HELPER_TYPE, COS_DIRECT_BUCKET_HOSTNAME
 from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTranslateOverallState
-from utils.helpers.cos_storage_helper import CosStorageHelper, TencentCloudRegion, CosStorageType
-from utils.helpers.db_storage_helper import DBStorageHelper, Bool
-from utils.helpers.local_storage_helper import LocalStorageHelper, LocalStorageType
-from utils.utils import get_uuid, parse_filepath, safe_remove_local, settings
+from utils.cos_storage.base_cos_storage_helper import CosStorageType
+from utils.cos_storage.cos_storage_helper_provider import CosStorageHelperProvider
+from utils.db_storage.base_db_storage_helper import Bool
+from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
+from utils.local_storage.base_local_storage_helper import LocalStorageType
+from utils.local_storage.local_storage_helper_provider import LocalStorageHelperProvider
+from utils.misc.msic import get_uuid, parse_filepath
 
 
 def unzip_zip(zip_path: str, extract_to: str):
@@ -65,30 +69,24 @@ def markdown_preparation(state: PaperTranslateOverallState, runtime: Runtime[Bas
     Returns:
         Command: 更新状态的命令
     """
-
     user_id = runtime.context.user_id
     ai_name = runtime.context.ai_name
     request_id = runtime.context.request_id
-    local_helper = LocalStorageHelper()
-    cos_helper = CosStorageHelper(TencentCloudRegion.AP_BEIJING)
-    db_helper = DBStorageHelper()
-    tmp_root = settings.tmp_root
-
-    local_helper.log(request_id, f"markdown_preparation start.")
+    local_helper = LocalStorageHelperProvider.get_helper(LOCAL_STORAGE_HELPER_TYPE)
+    cos_helper = CosStorageHelperProvider.get_helper(COS_STORAGE_HELPER_TYPE)
+    db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
 
     # 从COS下载markdown.zip
     cos_zip_filename = ARCHIVE_MARKDOWN_ZIP_FORMAT.format(request_id=request_id)
     tmp_zip_filename = f"{get_uuid()}.tmp"
     local_zip_path = local_helper.get_local_path(LocalStorageType.TMP, tmp_zip_filename)
     cos_helper.download(CosStorageType.ARCHIVE, user_id, ai_name, cos_zip_filename, local_zip_path)
-    local_helper.log(request_id, f"markdown zip download success.")
 
     # 解压zip文件, 并提取markdown路径和images目录路径
     extract_to_dirname = f"{get_uuid()}"
     extract_to = local_helper.get_local_path(LocalStorageType.TMP, extract_to_dirname)
     unzip_zip(local_zip_path, extract_to)
     md_path, image_dir = parse_zip_structure(extract_to)
-    local_helper.log(request_id, f"markdown zip extract success. md_path: {md_path}, image_dir: {image_dir}")
 
     # 上传所有images的图片到COS Public，并替换markdown中的文本
     markdown_content = ""
@@ -103,32 +101,26 @@ def markdown_preparation(state: PaperTranslateOverallState, runtime: Runtime[Bas
     ## 构建替换词典，['images/79b3...-image.png': 'https://a67....png']
     replace_dict: dict[str, str] = dict()
     for image_path in all_images_path:
-        with open(image_path, 'rb') as image_file:
-            image_content = image_file.read()
-
         ### 先上传图片到COS并保存到数据库
         _, basename, suffix = parse_filepath(image_path)
         local_filename = f"{basename}{suffix}"
         cos_filename = f"{get_uuid()}{suffix}"
-        cos_helper.store(CosStorageType.DIRECT, user_id, ai_name, cos_filename, data=image_content)
-        db_helper.create_file(user_id, local_filename, cos_filename, Bool.TRUE.value)
+        cos_helper.store(CosStorageType.DIRECT, user_id, ai_name, cos_filename, data_local_path=image_path)
+        db_helper.create_file(user_id, local_filename, cos_filename, Bool.TRUE)
 
         ### 把替换的值保存到替换词典
         old_md_url = f"images/{basename}{suffix}"
-        new_md_url = cos_helper.get_direct_url(cos_filename)
+        new_md_url = cos_helper.get_url(CosStorageType.DIRECT, user_id, ai_name, cos_filename,
+                                        hostname=COS_DIRECT_BUCKET_HOSTNAME)
         replace_dict[old_md_url] = new_md_url
-
-    local_helper.log(request_id, f"markdown image upload success.")
 
     ## 执行替换
     for old_url, new_url in replace_dict.items():
         markdown_content = markdown_content.replace(old_url, new_url)
-    local_helper.log(request_id, f"markdown image replace success.")
 
     ## 删除所有临时目录
-    safe_remove_local(tmp_root, local_zip_path)
-    safe_remove_local(tmp_root, extract_to)
-    local_helper.log(request_id, f"markdown preparation temp dir remove success.")
+    local_helper.delete(LocalStorageType.TMP, tmp_zip_filename)
+    local_helper.delete(LocalStorageType.TMP, extract_to_dirname, no_child_require=False)
 
     return Command(
         update={

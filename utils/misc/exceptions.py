@@ -2,37 +2,38 @@ from abc import ABC
 
 
 class AIPackException(Exception, ABC):
+    """
+    AIPack所有异常的基类
+    """
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
 
-# AI相关
-class AgentException(AIPackException):
+# 具体异常
+class IndexNotValidException(AIPackException):
+    """
+    索引无效异常
+    """
     pass
 
 
-# 数据库相关
-class DBException(AIPackException):
+class HelperNotFound(AIPackException):
+    """
+    Helper服务Provider未能找到异常，通常是helper_name没有注册
+    """
     pass
 
 
-class IndexNotValidException(DBException):
+class ParamsInvalid(AIPackException):
+    """
+    参数无效异常
+    """
     pass
 
 
-# 服务器相关
-class ServerException(AIPackException):
-    pass
-
-
-# 服务相关
-class HelperException(AIPackException):
-    pass
-
-
-class HelperNotFound(HelperException):
-    pass
-
-
-class ParamsInvalid(HelperException):
+class CloudServiceFailed(AIPackException):
+    """
+    云服务调用失败异常
+    """
     pass

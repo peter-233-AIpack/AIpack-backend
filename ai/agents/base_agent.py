@@ -7,11 +7,19 @@ from langgraph.types import StateSnapshot
 from matplotlib import image as mpimg, pyplot as plt
 from pydantic import BaseModel, Field
 
-from utils.const import OverallStateT, OutputStateT, InputStateT
-from utils.helpers.cos_storage_helper import CosStorageHelper, TencentCloudRegion, CosStorageType
-from utils.helpers.db_storage_helper import DBStorageHelper, RequestStatus
-from utils.helpers.local_storage_helper import LocalStorageHelper, LocalStorageType
-from utils.utils import safe_remove_local, settings, get_uuid
+from utils.cos_storage.base_cos_storage_helper import CosStorageType
+from utils.cos_storage.cos_storage_helper_provider import CosStorageHelperProvider
+from utils.db_storage.base_db_storage_helper import RequestStatus
+from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
+from utils.local_storage.base_local_storage_helper import LocalStorageType
+from utils.local_storage.local_storage_helper_provider import LocalStorageHelperProvider
+from utils.misc.const import OutputStateT, InputStateT, OverallStateT
+from utils.misc.msic import get_uuid
+from utils.misc.settings import settings
+
+LOCAL_STORAGE_HELPER_TYPE = "v1"
+DB_STORAGE_HELPER_TYPE = "mysql"
+COS_STORAGE_HELPER_TYPE = "tencent"
 
 
 class RunnableConfigConfigurable(TypedDict, total=False):
@@ -129,20 +137,19 @@ class BaseAgent(ABC, Generic[OverallStateT, InputStateT, OutputStateT]):
         user_id = context.user_id
         request_id = context.request_id
 
-        db_helper = DBStorageHelper()
-        local_helper = LocalStorageHelper()
-        cos_helper = CosStorageHelper(TencentCloudRegion.AP_BEIJING)
+        local_helper = LocalStorageHelperProvider.get_helper(LOCAL_STORAGE_HELPER_TYPE)
+        db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
+        cos_helper = CosStorageHelperProvider.get_helper(COS_STORAGE_HELPER_TYPE)
 
         # 在数据库开启事务
         req = db_helper.create_request(
-            user_id, request_id, RequestStatus.RUNNING.value, state,
+            user_id, request_id, RequestStatus.RUNNING, state,
             self.name(), context.root, context.parent,
         )
         try:
             # 补充配置
             if configurable.get('thread_id', ...) is ...:
                 configurable['thread_id'] = get_uuid()
-                local_helper.log(request_id, f"thread_id: {configurable['thread_id']}")
             if configurable.get('checkpoint_id', ...) is not ...:
                 state = None
             configurable_dict = cast(dict[str, str], configurable)
@@ -160,27 +167,21 @@ class BaseAgent(ABC, Generic[OverallStateT, InputStateT, OutputStateT]):
             # 存储输出结果到COS和数据库
             output_dict = self._state_to_output(output_state, context, config, configurable)
             for cos_filename, tmp_filename in output_dict.items():
-                local_helper.log(request_id, f"begin store result: {cos_filename}")
-
                 # 从临时存储中读取数据并上传到COS
                 local_path = local_helper.get_local_path(LocalStorageType.TMP, tmp_filename)
                 cos_helper.store(CosStorageType.RESULT, user_id, self.name(),
                                  cos_filename, data_local_path=local_path)
-                local_helper.log(request_id, f"store cos file success: {cos_filename}")
 
                 # 存储结果到数据库
                 result = db_helper.create_result(
                     user_id, self.name(), request_id, cos_filename, cos_filename,
                 )
-                local_helper.log(request_id, f"store result in db success: id={result.result_id}")
 
                 # 从临时存储中删除数据
-                safe_remove_local(settings.tmp_root, local_path)
-                local_helper.log(request_id, f"remove local file success: {local_path}")
-            db_helper.update_request_status(req.id, RequestStatus.COMPLETED.value)
+                local_helper.delete(LocalStorageType.TMP, tmp_filename)
+            db_helper.update_request_status_and_completed_at(req.id, RequestStatus.COMPLETED)
         except Exception as e:
-            local_helper.log(request_id, f"Agent {self.name()} failed with exception: {e}")
-            db_helper.update_request_status(req.id, RequestStatus.FAILED.value)
+            db_helper.update_request_status_and_completed_at(req.id, RequestStatus.FAILED)
             raise e
 
         return output_state, context, config, configurable

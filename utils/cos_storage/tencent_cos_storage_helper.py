@@ -1,5 +1,7 @@
 import io
-from typing import Callable, override, Any
+from typing import Callable, override, cast
+from urllib.parse import urlparse, urlunparse
+
 from dns.rdatatype import MB
 from qcloud_cos import CosConfig, CosS3Client
 from qcloud_cos.streambody import StreamBody
@@ -14,11 +16,17 @@ type_name_dict: dict[CosStorageType, str] = {
     CosStorageType.PRIVATE: settings.tencent_cloud.cos.private_bucket_name,
 }
 
+secret_id: str = settings.tencent_cloud.secret_id
+secret_key: str = settings.tencent_cloud.secret_key
+token: None = None
+region: str = "ap-beijing"
+scheme = 'https'
+
 
 # https://cloud.tencent.com/document/product/436/12269
 class TencentCosStorageHelper(BaseCosStorageHelper):
     def __init__(self, **kwargs):
-        self._config = CosConfig(**kwargs)
+        self._config = CosConfig(Region=region, SecretId=secret_id, SecretKey=secret_key, Token=token, Scheme=scheme)
         self._client = CosS3Client(self._config)
 
     @override
@@ -106,11 +114,23 @@ class TencentCosStorageHelper(BaseCosStorageHelper):
     def get_url(self, storage_type: CosStorageType, user_id: int, ai_name: str, filename: str,
                 hostname: str = None) -> str:
         key = self.get_key(storage_type, user_id, ai_name, filename)
-        url = self._client.get_object_url(
+        url: str = self._client.get_object_url(
             Bucket=type_name_dict[storage_type],
             Key=key,
         )
-        return url
+
+        if hostname is not None:
+            # 替换 hostname
+            parsed = urlparse(url)
+            new_netloc = hostname
+            if parsed.port:
+                new_netloc = f"{hostname}:{parsed.port}"
+            new_parsed = parsed._replace(netloc=new_netloc)
+            new_url = cast(str, urlunparse(new_parsed))
+        else:
+            new_url = url
+
+        return new_url
 
     @override
     def get_presigned_url(self, storage_type: CosStorageType, user_id: int, ai_name: str, filename: str,
@@ -126,7 +146,7 @@ class TencentCosStorageHelper(BaseCosStorageHelper):
         return presigned_url
 
 
-kwargs_tencent_helper_dict: dict[dict[str, Any], TencentCosStorageHelper] = dict()
+helper = TencentCosStorageHelper()
 
 
 class TencentCosStorageHelperBuilder(BaseCosStorageHelperBuilder):
@@ -137,6 +157,4 @@ class TencentCosStorageHelperBuilder(BaseCosStorageHelperBuilder):
         """
         kwargs: 参见 qcloud_cos.cos_client.CosConfig 中的参数
         """
-        if kwargs not in kwargs_tencent_helper_dict:
-            kwargs_tencent_helper_dict[kwargs] = TencentCosStorageHelper(**kwargs)
-        return kwargs_tencent_helper_dict[kwargs]
+        return helper

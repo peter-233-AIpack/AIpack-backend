@@ -1,6 +1,6 @@
-from typing import List, Dict, Any, NotRequired, Literal
+from typing import List, Literal
 from pydantic import BaseModel, Field
-from typing_extensions import TypedDict, Annotated
+from typing_extensions import Annotated
 
 
 class InterviewSentence(BaseModel):

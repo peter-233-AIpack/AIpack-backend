@@ -1,4 +1,4 @@
-from utils.const import MINUTE_SEC, SECOND_SEC
+from utils.misc.const import MINUTE_SEC, SECOND_SEC
 
 # state version
 ASR_STATE_VERSION = "1.0.0"
@@ -24,3 +24,10 @@ RESULT_FILENAME = "{request_id}-result.txt"
 
 # prompt路径
 TRANSCRIBE_POLISH_PROMPT_PATH = "asr_agent/transcribe_polish.md"
+
+# utils组常量
+CHECKPOINT_SAVER_TYPE = "mysql"
+LOCAL_STORAGE_HELPER_TYPE = "v1"
+DB_STORAGE_HELPER_TYPE = "mysql"
+COS_STORAGE_HELPER_TYPE = "tencent"
+ASR_HELPER_TYPE = "tencent"
