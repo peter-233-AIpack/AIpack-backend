@@ -86,6 +86,7 @@ class Secrets(BaseModel):
 
 
 class Settings(BaseModel):
+    aipack_conf_name: str = Field(alias='aipack_conf_name')
     welcome_message: str = Field(alias='welcome_message')
     invite_code: str = Field(alias='invite_code')
     tmp_root: str = Field(alias='tmp_root')

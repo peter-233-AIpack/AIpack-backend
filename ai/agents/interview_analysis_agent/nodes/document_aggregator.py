@@ -1,8 +1,12 @@
+import logging
+
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 
 from ai.agents.base_agent import BaseContext
 from ai.agents.interview_analysis_agent.states.interview_analysis_state import InterviewAnalysisOverallState
+
+logger = logging.getLogger(__name__)
 
 
 def document_aggregator(state: InterviewAnalysisOverallState, runtime: Runtime[BaseContext]) -> Command:
@@ -10,6 +14,10 @@ def document_aggregator(state: InterviewAnalysisOverallState, runtime: Runtime[B
     文档聚合节点，将polished_qa和answer_evaluation进行匹配，输出为markdown格式
     """
     # 获取数据
+
+    logger.info(f"开始文档聚合，问答数量: {len(state.extracted_qa)}，评估数量: {len(state.answer_evaluations)}",
+                extra=runtime.context.model_dump())
+
     extracted_qa = state.extracted_qa
     answer_evaluations = state.answer_evaluations
 
@@ -43,6 +51,8 @@ def document_aggregator(state: InterviewAnalysisOverallState, runtime: Runtime[B
         markdown_lines.append("")
 
     markdown_document = "\n".join(markdown_lines)
+
+    logger.info(f"文档聚合完成", extra=runtime.context.model_dump())
 
     return Command(
         update={

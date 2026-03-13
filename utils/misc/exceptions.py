@@ -37,3 +37,10 @@ class CloudServiceFailed(AIPackException):
     云服务调用失败异常
     """
     pass
+
+
+class AgentNotInitialized(AIPackException):
+    """
+    Agent未初始化异常
+    """
+    pass

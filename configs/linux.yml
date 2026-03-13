@@ -1,3 +1,4 @@
+aipack_conf_name: ${AIPACK_CONF_NAME}
 welcome_message: "linux server running successfully!"
 invite_code: ${INVITE_CODE}
 tmp_root: /home/ubuntu/documents/aipack-workspace/temp

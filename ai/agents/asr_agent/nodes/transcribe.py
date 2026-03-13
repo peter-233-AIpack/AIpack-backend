@@ -1,15 +1,9 @@
+import logging
 import time
-from enum import Enum
-
 from langgraph.runtime import Runtime
 from langgraph.types import Command
-from tencentcloud.asr.v20190614.asr_client import AsrClient
-from tencentcloud.asr.v20190614.models import CreateRecTaskRequest, DescribeTaskStatusResponse, \
-    DescribeTaskStatusRequest
-from tencentcloud.common import credential
-
 from ai.agents.asr_agent.const import TRANSCRIPT_RAW_FILENAME, POLLING_QUERY_INTERVAL_SEC, URL_EXPIRE_SEC, \
-    LOCAL_STORAGE_HELPER_TYPE, DB_STORAGE_HELPER_TYPE, ASR_HELPER_TYPE, COS_STORAGE_HELPER_TYPE
+    DB_STORAGE_HELPER_TYPE, ASR_HELPER_TYPE, COS_STORAGE_HELPER_TYPE
 from ai.agents.asr_agent.state.asr_state import ASROverallState
 from ai.agents.base_agent import BaseContext
 from utils.asr.asr_helper_provider import AsrHelperProvider
@@ -17,16 +11,17 @@ from utils.asr.base_asr_helper import AsrStatus
 from utils.cos_storage.base_cos_storage_helper import CosStorageType
 from utils.cos_storage.cos_storage_helper_provider import CosStorageHelperProvider
 from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
-from utils.local_storage.local_storage_helper_provider import LocalStorageHelperProvider
 from utils.misc.const import HTTP_METHOD_GET
 from utils.misc.exceptions import ParamsInvalid, CloudServiceFailed
-from utils.misc.settings import settings
 
+logger = logging.getLogger(__name__)
 
 def transcribe(state: ASROverallState, runtime: Runtime[BaseContext]) -> Command:
     """
     语音识别节点，将原始语音转换为文本。
     """
+    logger.info("transcribe开始", extra=runtime.context.model_dump())
+
     request_id = runtime.context.request_id
     user_id = runtime.context.user_id
     ai_name = runtime.context.ai_name
@@ -47,9 +42,11 @@ def transcribe(state: ASROverallState, runtime: Runtime[BaseContext]) -> Command
         CosStorageType.PRIVATE,
         user_id, ai_name, db_file.file_path, URL_EXPIRE_SEC, HTTP_METHOD_GET,
     )
+    logger.info("获取到文件的presigned_url", extra=runtime.context.model_dump())
 
     # 初始化客户端并发送请求
     asr_helper = AsrHelperProvider.get_helper(ASR_HELPER_TYPE)
+    logger.info("初始化ASR客户端", extra=runtime.context.model_dump())
     taskid = asr_helper.start_task(
         data_url=record_presigned_url,
     )
@@ -58,20 +55,25 @@ def transcribe(state: ASROverallState, runtime: Runtime[BaseContext]) -> Command
         if result.status == AsrStatus.SUCCESS:
             break
         elif result.status == AsrStatus.FAILED:
-            raise CloudServiceFailed(f"语音识别任务{taskid}失败")
+            exec = CloudServiceFailed(f"语音识别任务{taskid}失败")
+            logger.error(f"语音识别任务{taskid}失败", extra=runtime.context.model_dump(), exc_info=exec)
+            raise exec
         else:
             time.sleep(POLLING_QUERY_INTERVAL_SEC)
 
     # 中间结果，保存一份到COS中
+    logger.info(f"语音识别任务{taskid}成功，准备保存原始文本到COS和DB", extra=runtime.context.model_dump())
     transcript = result.text
     result_cos_filename = TRANSCRIPT_RAW_FILENAME.format(request_id=request_id)
     binary_data = transcript.encode("utf-8")
     cos_helper.store(
         CosStorageType.ARCHIVE, user_id, ai_name, result_cos_filename, data=binary_data
     )
+    logger.info(f"语音识别任务{taskid}成功，原始文本已保存到COS: {result_cos_filename}", extra=runtime.context.model_dump())
     db_helper.create_archive(
         user_id, ai_name, request_id, result_cos_filename, result_cos_filename
     )
+    logger.info(f"语音识别任务{taskid}成功，原始文本已保存到DB: {request_id}", extra=runtime.context.model_dump())
 
     return Command(
         update={

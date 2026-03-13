@@ -1,3 +1,4 @@
+import logging
 from typing import List, Annotated
 from langgraph.runtime import Runtime
 from langgraph.types import Command
@@ -9,6 +10,7 @@ from ai.agents.interview_analysis_agent.states.interview_analysis_state import I
 from utils.llm.llm_provider import LLMProvider
 from utils.misc.msic import load_prompt
 
+logger = logging.getLogger(__name__)
 
 class OutputFormat(BaseModel):
     """
@@ -21,6 +23,8 @@ def question_extractor(state: InterviewAnalysisOverallState, runtime: Runtime[Ba
     """
     问题提取节点，从格式化的面试对话中提取面试问题。
     """
+    logger.info(f"开始问题提取", extra=runtime.context.model_dump())
+
     # 使用格式化后的转录文本，如果不存在则使用原始转录文本
     transcript = state.formatted_transcript
 
@@ -32,6 +36,8 @@ def question_extractor(state: InterviewAnalysisOverallState, runtime: Runtime[Ba
     response = llm.invoke(prompt)
     result: OutputFormat = response["parsed"]
     extracted_questions = result.questions
+
+    logger.info(f"问题提取完成，提取问题数量: {len(extracted_questions)}", extra=runtime.context.model_dump())
 
     return Command(
         update={

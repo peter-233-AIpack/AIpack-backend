@@ -1,4 +1,5 @@
 import base64
+import logging
 import time
 import requests
 from langgraph.runtime import Runtime
@@ -17,6 +18,8 @@ from utils.misc.exceptions import CloudServiceFailed
 from utils.misc.msic import get_uuid
 from utils.pdf_converter.base_pdf_converter import PDFConvertStatus
 from utils.pdf_converter.pdf_converter_provider import PdfConverterProvider
+
+logger = logging.getLogger(__name__)
 
 
 def bytes_to_base64(pdf_bytes: bytes) -> str:
@@ -59,6 +62,7 @@ def pdf2markdown(state: PaperTranslateOverallState, runtime: Runtime[BaseContext
     Returns:
         Command: 更新状态的命令
     """
+    logger.info(f"开始执行PDF转Markdown节点", extra=runtime.context.model_dump())
 
     # 获取输入参数
     user_id = runtime.context.user_id
@@ -73,9 +77,12 @@ def pdf2markdown(state: PaperTranslateOverallState, runtime: Runtime[BaseContext
     local_helper = LocalStorageHelperProvider.get_helper(LOCAL_STORAGE_HELPER_TYPE)
 
     # 执行PDF到Markdown的转换
+    logger.info(f"开始执行PDF转换任务", extra=runtime.context.model_dump())
     converter = PdfConverterProvider.get_converter(PDF_CONVERTER_TYPE)
+    logger.info(f"PDF转换器类型: {PDF_CONVERTER_TYPE}", extra=runtime.context.model_dump())
 
     # 生成pdf的presigned url
+    logger.info(f"开始生成PDF presigned URL", extra=runtime.context.model_dump())
     db_file = db_helper.get_file_by_id(pdf_cos_id)
     if not db_file:
         raise FileNotFoundError(f"COS 中未找到文件: id={pdf_cos_id}")
@@ -86,17 +93,24 @@ def pdf2markdown(state: PaperTranslateOverallState, runtime: Runtime[BaseContext
     pdf_presigned_url = cos_helper.get_presigned_url(
         CosStorageType.PRIVATE, user_id, ai_name, db_file.file_path, URL_EXPIRE_SEC, HTTP_METHOD_GET,
     )
+    logger.info(f"成功生成PDF presigned URL: {pdf_presigned_url}", extra=runtime.context.model_dump())
 
     # 启动文档解析任务
+    logger.info(f"开始启动文档解析任务", extra=runtime.context.model_dump())
     taskid = converter.start_task(data_url=pdf_presigned_url)
+    logger.info(f"成功启动文档解析任务, taskid={taskid}", extra=runtime.context.model_dump())
 
     # 获取任务结果
+    logger.info(f"开始轮询获取文档解析任务结果, taskid={taskid}", extra=runtime.context.model_dump())
     while True:
         result = converter.get_task_result(taskid)
         if result.status == PDFConvertStatus.SUCCESS:
+            logger.info(f"成功获取文档解析任务结果, taskid={taskid}", extra=runtime.context.model_dump())
             break
         elif result.status == PDFConvertStatus.FAILED:
-            raise CloudServiceFailed(f"taskid={taskid} 文档解析任务失败")
+            err = CloudServiceFailed(f"taskid={taskid} 文档解析任务失败")
+            logger.error(f"获取文档解析任务结果失败, taskid={taskid}", extra=runtime.context.model_dump(), exc_info=err)
+            raise err
         else:
             time.sleep(POLLING_QUERY_INTERVAL_SEC)
 
@@ -105,16 +119,20 @@ def pdf2markdown(state: PaperTranslateOverallState, runtime: Runtime[BaseContext
     zip_filename = f"{get_uuid()}.tmp"
     zip_local_path = local_helper.get_local_path(LocalStorageType.TMP, zip_filename)
 
+    logger.info(f"开始下载ZIP文件, save_path={zip_local_path}", extra=runtime.context.model_dump())
     download_zip(zip_url, zip_local_path)
+    logger.info(f"成功下载ZIP文件, save_path={zip_local_path}", extra=runtime.context.model_dump())
 
     cos_filename = ARCHIVE_MARKDOWN_ZIP_FORMAT.format(request_id=request_id)
     cos_helper.store(CosStorageType.ARCHIVE, user_id, ai_name, cos_filename, data_local_path=zip_local_path)
     db_helper.create_archive(
         user_id, ai_name, request_id, cos_filename, cos_filename,
     )
+    logger.info(f"成功创建归档文件: {cos_filename}", extra=runtime.context.model_dump())
 
     # 删除临时文件
     local_helper.delete(LocalStorageType.TMP, zip_filename)
+    logger.info(f"成功删除临时文件: {zip_filename}", extra=runtime.context.model_dump())
 
     return Command(
         update={

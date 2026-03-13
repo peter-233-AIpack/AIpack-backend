@@ -1,4 +1,5 @@
 import copy
+import logging
 from typing import List, Annotated
 from langgraph.runtime import Runtime
 from langgraph.types import Command
@@ -9,6 +10,8 @@ from ai.agents.interview_analysis_agent.states.interview_analysis_state import \
     InterviewQAEvaluate, InterviewAnalysisOverallState
 from utils.llm.llm_provider import LLMProvider
 from utils.misc.msic import load_prompt
+
+logger = logging.getLogger(__name__)
 
 
 class OutputFormat(BaseModel):
@@ -23,6 +26,8 @@ def answer_evaluator(state: InterviewAnalysisOverallState, runtime: Runtime[Base
     答案检查节点，评估面试答案的质量和完整性。
     """
     # 获取问题和转录文本
+    logger.info(f"开始评估面试答案，问题数量: {len(state.extracted_qa)}", extra=runtime.context.model_dump())
+
     questions = state.extracted_qa
     clear_answer_questions = copy.deepcopy(questions)
     for question in clear_answer_questions:
@@ -36,6 +41,7 @@ def answer_evaluator(state: InterviewAnalysisOverallState, runtime: Runtime[Base
     response = llm.invoke(prompt)
     result: OutputFormat = response["parsed"]
     answer_evaluation = result.evaluations
+    logger.info(f"面试答案评估完成", extra=runtime.context.model_dump())
 
     return Command(
         update={

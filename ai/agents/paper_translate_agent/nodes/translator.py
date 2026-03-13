@@ -1,3 +1,5 @@
+import logging
+
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 from ai.agents.base_agent import BaseContext
@@ -6,6 +8,7 @@ from ai.agents.paper_translate_agent.states.paper_translate_state import Paragra
 from utils.llm.llm_provider import LLMProvider
 from utils.misc.msic import load_prompt
 
+logger = logging.getLogger(__name__)
 
 def translator(state: ParagraphWorkerState, runtime: Runtime[BaseContext]) -> Command:
     """
@@ -17,6 +20,8 @@ def translator(state: ParagraphWorkerState, runtime: Runtime[BaseContext]) -> Co
     Returns:
         Command: 更新状态的命令
     """
+    logger.info(f"开始翻译段落, id={state.get('paragraph', {}).get('id')}", extra=runtime.context.model_dump())
+
     # 获取当前段落
     paragraph = state.get("paragraph")
     if not paragraph:
@@ -35,6 +40,8 @@ def translator(state: ParagraphWorkerState, runtime: Runtime[BaseContext]) -> Co
 
     result = response.content.strip()
     translated_paragraph = result
+
+    logger.info(f"成功翻译段落, id={id}", extra=runtime.context.model_dump())
 
     # 将翻译结果添加到列表中
     return Command(

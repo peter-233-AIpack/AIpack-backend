@@ -1,3 +1,4 @@
+import logging
 from typing import List
 
 from langgraph.runtime import Runtime
@@ -7,6 +8,8 @@ from ai.agents.base_agent import BaseContext
 from ai.agents.paper_translate_agent.const import TRANSLATOR
 from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTranslateOverallState, Paragraph, \
     ParagraphWorkerState
+
+logger = logging.getLogger(__name__)
 
 
 def paragraphs_translate_distributor(state: PaperTranslateOverallState, runtime: Runtime[BaseContext]) -> List[Send]:
@@ -19,6 +22,9 @@ def paragraphs_translate_distributor(state: PaperTranslateOverallState, runtime:
     Returns:
         List[Send]: 发送给TRANSLATER节点的任务列表
     """
+
+    logger.info(f"开始分发段落翻译任务", extra=runtime.context.model_dump())
+
     # 获取markdown_content
     markdown_content = state.get("markdown_content")
     if not markdown_content:
@@ -57,6 +63,8 @@ def paragraphs_translate_distributor(state: PaperTranslateOverallState, runtime:
     # 添加最后一个chunk
     if current_chunk.strip():
         merged_paragraphs.append(current_chunk.strip())
+
+    logger.info(f"段落翻译任务分发完成，共{len(merged_paragraphs)}个段落", extra=runtime.context.model_dump())
 
     # 为每个段落创建Send任务
     return [Send(

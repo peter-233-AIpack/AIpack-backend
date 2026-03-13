@@ -1,3 +1,4 @@
+import logging
 from typing import List, TypedDict, Annotated
 from langgraph.runtime import Runtime
 from langgraph.types import Command
@@ -10,6 +11,7 @@ from ai.agents.interview_analysis_agent.states.interview_analysis_state import I
 from utils.llm.llm_provider import LLMProvider
 from utils.misc.msic import load_prompt
 
+logger = logging.getLogger(__name__)
 
 class OutputFormat(BaseModel):
     """
@@ -22,6 +24,8 @@ def transcribe_formatter(state: InterviewAnalysisOverallState, runtime: Runtime[
     """
     转录格式化节点，将原始音频转录文本格式化为结构化的面试对话格式。
     """
+    logger.info(f"开始格式化转录文本，记录文件COS ID: {state.record_cos_id}", extra=runtime.context.model_dump())
+
     raw_audio_text = state.transcript
 
     # 使用 utils 中的帮助函数加载提示模板
@@ -35,6 +39,8 @@ def transcribe_formatter(state: InterviewAnalysisOverallState, runtime: Runtime[
 
     result: OutputFormat = response["parsed"]
     formatted_transcript = result.sentences
+
+    logger.info(f"转录格式化完成，记录文件COS ID: {state.record_cos_id}", extra=runtime.context.model_dump())
 
     return Command(
         update={

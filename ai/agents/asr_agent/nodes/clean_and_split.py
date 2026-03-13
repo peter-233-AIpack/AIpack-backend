@@ -1,15 +1,21 @@
+import logging
 import re
+
+from langgraph.runtime import Runtime
 from langgraph.types import Command
 from ai.agents.asr_agent.const import MAX_SEGMENT_LENGTH
 from ai.agents.asr_agent.state.asr_state import ASROverallState, Segment
+from ai.agents.base_agent import BaseContext
 
+logger = logging.getLogger(__name__)
 
-def clean_and_split(state: ASROverallState) -> Command:
+def clean_and_split(state: ASROverallState, runtime: Runtime[BaseContext]) -> Command:
     """
     去除时间戳，切割后等待分别润色的文本段落
     Args:
         state: ASROverallState
     """
+    logger.info("clean_and_split开始", extra=runtime.context.model_dump())
     raw_transcript = state.raw_transcript
 
     # 去除时间戳
@@ -35,6 +41,7 @@ def clean_and_split(state: ASROverallState) -> Command:
     # 转换为段落格式
     final_segments = [Segment(id=i, text=segment) for i, segment in enumerate(merged_segments)]
 
+    logger.info("clean_and_split结束", extra=runtime.context.model_dump())
     # 更新状态
     return Command(
         update={

@@ -1,3 +1,4 @@
+import logging
 from abc import ABC, abstractmethod
 from typing import Annotated, Generic, TypedDict, cast, Any, Literal
 
@@ -5,6 +6,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import StateSnapshot
 from matplotlib import image as mpimg, pyplot as plt
+from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from utils.cos_storage.base_cos_storage_helper import CosStorageType
@@ -14,12 +16,16 @@ from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
 from utils.local_storage.base_local_storage_helper import LocalStorageType
 from utils.local_storage.local_storage_helper_provider import LocalStorageHelperProvider
 from utils.misc.const import OutputStateT, InputStateT, OverallStateT
+from utils.misc.exceptions import AgentNotInitialized, ParamsInvalid
 from utils.misc.msic import get_uuid
 from utils.misc.settings import settings
 
 LOCAL_STORAGE_HELPER_TYPE = "v1"
 DB_STORAGE_HELPER_TYPE = "mysql"
 COS_STORAGE_HELPER_TYPE = "tencent"
+
+logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 
 class RunnableConfigConfigurable(TypedDict, total=False):
@@ -128,63 +134,70 @@ class BaseAgent(ABC, Generic[OverallStateT, InputStateT, OutputStateT]):
             tuple[OutputStateT, BaseContext, RunnableConfig, RunnableConfigConfigurable]: 输出状态、上下文、RunnableConfig、RunnableConfigConfigurable
 
         """
-        if self.agent is None:
-            raise ValueError("Agent is not built. Please call super().__init__ in your __init__ first.")
+        with tracer.start_as_current_span(self.name()) as span:
+            if self.agent is None:
+                err = AgentNotInitialized("Agent is not built. Please call super().__init__ in your __init__ first.")
+                logger.error(err, extra=context.model_dump(), exc_info=err)
+                raise err
 
-        if context.request_id != configurable['thread_id']:
-            raise ValueError("context.request_id must be equal to configurable.thread_id")
+            if context.request_id != configurable['thread_id']:
+                err = ParamsInvalid("context.request_id must be equal to configurable.thread_id")
+                logger.error(err, extra=context.model_dump(), exc_info=err)
+                raise err
 
-        user_id = context.user_id
-        request_id = context.request_id
+            user_id = context.user_id
+            request_id = context.request_id
 
-        local_helper = LocalStorageHelperProvider.get_helper(LOCAL_STORAGE_HELPER_TYPE)
-        db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-        cos_helper = CosStorageHelperProvider.get_helper(COS_STORAGE_HELPER_TYPE)
+            local_helper = LocalStorageHelperProvider.get_helper(LOCAL_STORAGE_HELPER_TYPE)
+            db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
+            cos_helper = CosStorageHelperProvider.get_helper(COS_STORAGE_HELPER_TYPE)
 
-        # 在数据库开启事务
-        req = db_helper.create_request(
-            user_id, request_id, RequestStatus.RUNNING, state,
-            self.name(), context.root, context.parent,
-        )
-        try:
-            # 补充配置
-            if configurable.get('thread_id', ...) is ...:
-                configurable['thread_id'] = get_uuid()
-            if configurable.get('checkpoint_id', ...) is not ...:
-                state = None
-            configurable_dict = cast(dict[str, str], configurable)
-            config['configurable'] = configurable_dict
-
-            # 执行代理调用
-            output_state_dict = self.agent.invoke(
-                input=state,
-                config=config,
-                context=context,
-                durability='sync',
+            # 在数据库开启事务
+            req = db_helper.create_request(
+                user_id, request_id, RequestStatus.RUNNING, state,
+                self.name(), context.root, context.parent,
             )
-            output_state = self._dict_to_schema(output_state_dict, 'output')
+            try:
+                # 补充配置
+                if configurable.get('thread_id', ...) is ...:
+                    configurable['thread_id'] = get_uuid()
+                if configurable.get('checkpoint_id', ...) is not ...:
+                    state = None
+                configurable_dict = cast(dict[str, str], configurable)
+                config['configurable'] = configurable_dict
 
-            # 存储输出结果到COS和数据库
-            output_dict = self._state_to_output(output_state, context, config, configurable)
-            for cos_filename, tmp_filename in output_dict.items():
-                # 从临时存储中读取数据并上传到COS
-                local_path = local_helper.get_local_path(LocalStorageType.TMP, tmp_filename)
-                cos_helper.store(CosStorageType.RESULT, user_id, self.name(),
-                                 cos_filename, data_local_path=local_path)
-
-                # 存储结果到数据库
-                result = db_helper.create_result(
-                    user_id, self.name(), request_id, cos_filename, cos_filename,
+                # 执行代理调用
+                output_state_dict = self.agent.invoke(
+                    input=state,
+                    config=config,
+                    context=context,
+                    durability='sync',
                 )
+                output_state = self._dict_to_schema(output_state_dict, 'output')
 
-                # 从临时存储中删除数据
-                local_helper.delete(LocalStorageType.TMP, tmp_filename)
-            db_helper.update_request_status_and_completed_at(req.id, RequestStatus.COMPLETED)
-        except Exception as e:
-            db_helper.update_request_status_and_completed_at(req.id, RequestStatus.FAILED)
-            raise e
+                # 存储输出结果到COS和数据库
+                logger.info(f"output_state_dict: {output_state_dict}")
+                output_dict = self._state_to_output(output_state, context, config, configurable)
+                for cos_filename, tmp_filename in output_dict.items():
+                    # 从临时存储中读取数据并上传到COS
+                    local_path = local_helper.get_local_path(LocalStorageType.TMP, tmp_filename)
+                    cos_helper.store(CosStorageType.RESULT, user_id, self.name(),
+                                     cos_filename, data_local_path=local_path)
 
-        return output_state, context, config, configurable
+                    # 存储结果到数据库
+                    result = db_helper.create_result(
+                        user_id, self.name(), request_id, cos_filename, cos_filename,
+                    )
+
+                    # 从临时存储中删除数据
+                    local_helper.delete(LocalStorageType.TMP, tmp_filename)
+                logger.info(f"output_dict: {output_dict}")
+                db_helper.update_request_status_and_completed_at(req.id, RequestStatus.COMPLETED)
+            except Exception as e:
+                db_helper.update_request_status_and_completed_at(req.id, RequestStatus.FAILED)
+                raise e
+
+            return output_state, context, config, configurable
 
     def graph(self) -> None:
         """
