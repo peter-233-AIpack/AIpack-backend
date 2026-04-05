@@ -1,13 +1,14 @@
 from types import NoneType
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
-from scripts.cleanup_cos_script import db_helper
 from server.app.core.security import create_access_token, get_password_hash, verify_password
 from server.app.models.user import UserCreate, UserLogin, User, Token, TokenData
 from server.app.models.response import ResponseVo, StatusCode, AIPackException
-from utils.helpers.db_storage_helper import DBStorageHelper, Gender
-from utils.utils import settings
+from server.const import DB_STORAGE_HELPER_TYPE
+from utils.db_storage.base_db_storage_helper import Gender
+from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
+from utils.misc.settings import settings
 
 router = APIRouter()
 
@@ -17,7 +18,7 @@ async def register(user: UserCreate):
     if user.invite_code != settings.invite_code:
         raise AIPackException(StatusCode.ACCESS_DENIED)
 
-    db_helper = DBStorageHelper()
+    db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
     db_user = db_helper.get_user_by_email(user.email)
     if db_user:
         raise AIPackException(StatusCode.EMAIL_ALREADY_REGISTERED)
@@ -29,6 +30,7 @@ async def register(user: UserCreate):
 
 @router.post("/login", response_model=ResponseVo[Token])
 async def login(form_data: UserLogin):
+    db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
     user = db_helper.get_user_by_email(form_data.email)
     if not user:
         raise AIPackException(StatusCode.EMAIL_NOT_REGISTERED)

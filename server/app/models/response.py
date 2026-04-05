@@ -1,7 +1,7 @@
 from enum import Enum
 
 from pydantic import BaseModel
-from typing import Any, TypeVar, Generic, Literal
+from typing import TypeVar, Generic, Literal
 
 T = TypeVar('T')
 

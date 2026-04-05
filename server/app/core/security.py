@@ -4,9 +4,10 @@ import datetime as dt
 from datetime import datetime, timedelta
 
 from fastapi.encoders import jsonable_encoder
-from jose import jwt, JWTError
-from fastapi import HTTPException
-from .config import settings
+from jose import jwt
+
+from utils.misc.settings import settings
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return hashed_password == get_password_hash(plain_password)

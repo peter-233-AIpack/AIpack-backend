@@ -11,9 +11,9 @@ from starlette.responses import JSONResponse
 
 from server.app.models.response import StatusCode, ResponseVo, AIPackException
 from server.app.routers.docs import docs_router
-from utils.utils import settings
 
 from utils.log.setup import setup_tracer, setup_logger
+from utils.misc.settings import settings
 
 
 @asynccontextmanager
@@ -118,9 +118,8 @@ if __name__ == "__main__":
     setup_logger()
 
     with open("openapi.json", "w") as fp:
-        apidict = app.openapi()
-        json.dump(apidict, fp)
-
+        api_dict = app.openapi()
+        json.dump(api_dict, fp)
     uvicorn.run(
         app, host="0.0.0.0", port=8000,
         ssl_certfile=settings.cert_file_path,

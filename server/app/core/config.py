@@ -1,4 +1,4 @@
-from utils.utils import settings as internal_settings
+from utils.misc.settings import settings as internal_settings
 
 
 class Settings:

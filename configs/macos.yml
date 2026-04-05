@@ -1,3 +1,4 @@
+aipack_conf_name: ${AIPACK_CONF_NAME}
 welcome_message: "MacOS server running successfully!"
 invite_code: ${INVITE_CODE}
 tmp_root: /Users/bytedance/Documents/aipack-workspace/temp

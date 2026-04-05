@@ -93,7 +93,7 @@ def setup_logger() -> None:
 
     # 6. bind to logging
     root_logger = logging.getLogger()
-    root_logger.setLevel(logging.DEBUG)
+    root_logger.setLevel(logging.INFO)
     root_logger.addHandler(custom_log_handler)
 
 

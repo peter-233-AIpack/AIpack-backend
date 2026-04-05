@@ -25,7 +25,7 @@ class TencentCredentialHelper(BaseCredentialHelper):
         """
         获取腾讯云临时凭证, 参考: https://cloud.tencent.com/document/product/1312/48195
 
-        :param params:
+        Params:
         {
             "Name": 调用方，string
             "Policy": CAM策略，string

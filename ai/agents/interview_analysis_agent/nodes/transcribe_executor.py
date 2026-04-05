@@ -20,6 +20,7 @@ def transcribe_executor(state: InterviewAnalysisOverallState, runtime: Runtime[B
 
     Args:
         state: InterviewAnalysisOverallState, 包含输入的原始记录文件COS ID和转录文本。
+        runtime: Runtime[BaseContext], 任务上下文
 
     Returns:
         Command, 包含执行的命令和参数。

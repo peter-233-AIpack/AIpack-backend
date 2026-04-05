@@ -163,7 +163,7 @@ class BaseAgent(ABC, Generic[OverallStateT, InputStateT, OutputStateT]):
                     configurable['thread_id'] = get_uuid()
                 if configurable.get('checkpoint_id', ...) is not ...:
                     state = None
-                configurable_dict = cast(dict[str, str], configurable)
+                configurable_dict = cast(dict[str, str], cast(object, configurable))
                 config['configurable'] = configurable_dict
 
                 # 执行代理调用

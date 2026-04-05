@@ -2,11 +2,10 @@ import io
 from typing import Callable, override, cast
 from urllib.parse import urlparse, urlunparse
 
-from dns.rdatatype import MB
 from qcloud_cos import CosConfig, CosS3Client
 from qcloud_cos.streambody import StreamBody
 from utils.cos_storage.base_cos_storage_helper import BaseCosStorageHelper, CosStorageType, BaseCosStorageHelperBuilder
-from utils.misc.const import MINUTE_SEC, HTTP_METHOD_GET
+from utils.misc.const import MINUTE_SEC, HTTP_METHOD_GET, MB
 from utils.misc.settings import settings
 
 type_name_dict: dict[CosStorageType, str] = {
