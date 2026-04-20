@@ -38,3 +38,6 @@ ArchiveDBSchemaT = TypeVar('ArchiveDBSchemaT')
 ResultDBSchemaT = TypeVar('ResultDBSchemaT')
 RequestDBSchemaT = TypeVar('RequestDBSchemaT')
 UploadDBSchemaT = TypeVar('UploadDBSchemaT')
+
+## 其他
+DoT = TypeVar('DoT', bound=BaseModel)

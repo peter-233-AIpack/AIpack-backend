@@ -3,9 +3,7 @@ from typing import override, cast, Any
 from pydantic import BaseModel
 from sqlalchemy.dialects.mysql import TINYINT
 from utils.db_storage.base_db_storage_helper import BaseDbStorageHelper, Gender, Role, Bool, UploadStatus, \
-    BaseDbStorageHelperBuilder
-from utils.misc.const import UploadDBSchemaT, RequestDBSchemaT, ResultDBSchemaT, ArchiveDBSchemaT, FileDBSchemaT, \
-    UserDBSchemaT
+    BaseDbStorageHelperBuilder, UserDo, FilesDo, ArchivesDo, ResultsDo, RequestsDo, UploadsDo, to_do, to_do_list
 from contextlib import contextmanager
 from sqlalchemy import URL, create_engine, Column, BigInteger, String, DateTime, insert, select, update, Text
 from sqlalchemy.orm import sessionmaker, declarative_base
@@ -238,13 +236,11 @@ def get_session():
         session.close()
 
 
-class MySqlDbStorageHelper(BaseDbStorageHelper[
-                               User, Files, Archives, Results, Requests, Uploads,
-                           ]):
+class MySqlDbStorageHelper(BaseDbStorageHelper):
     # User Table
     @override
     def create_user(self, username: str, email: str, password_hash: str, gender: int = Gender.UNKNOWN,
-                    role: int = Role.CLIENT) -> UserDBSchemaT:
+                    role: int = Role.CLIENT) -> UserDo:
         with (get_session() as session):
             now = dt.datetime.now(dt.UTC)
             stmt = insert(User).values(
@@ -256,27 +252,27 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                 is_deleted=Bool.FALSE,
                 role=role,
             ).returning(User)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(UserDo, session.execute(stmt).scalar_one())
             session.commit()
         return result
 
     @override
-    def get_user_by_id(self, user_id: int) -> UserDBSchemaT:
+    def get_user_by_id(self, user_id: int) -> UserDo:
         with get_session() as session:
             stmt = select(User).where(
                 User.user_id == user_id,
             )
-            result = session.execute(stmt).scalar_one()
+            result = to_do(UserDo, session.execute(stmt).scalar_one())
             session.commit()
         return result
 
     @override
-    def get_user_by_email(self, email: str) -> UserDBSchemaT:
+    def get_user_by_email(self, email: str) -> UserDo:
         with get_session() as session:
             stmt = select(User).where(
                 User.email == email,
             )
-            result = session.execute(stmt).scalar_one()
+            result = to_do(UserDo, session.execute(stmt).scalar_one())
             session.commit()
         return result
 
@@ -295,29 +291,29 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
 
     # File Table
     @override
-    def create_file(self, user_id: int, filename: str, filepath: str, is_public: int) -> FileDBSchemaT:
+    def create_file(self, user_id: int, filename: str, filepath: str, is_public: int) -> FilesDo:
         with get_session() as session:
             now = dt.datetime.now(dt.UTC)
             stmt = insert(Files).values(
                 user_id=user_id,
                 is_public=is_public,
-                filename=filename,
-                filepath=filepath,
+                file_name=filename,
+                file_path=filepath,
                 created_at=now,
                 is_deleted=Bool.FALSE,
                 cos_cleanup_completed_at=None,
             ).returning(Files)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(FilesDo, session.execute(stmt).scalar_one())
             session.commit()
         return result
 
     @override
-    def get_file_by_id(self, file_id: int) -> FileDBSchemaT:
+    def get_file_by_id(self, file_id: int) -> FilesDo:
         with get_session() as session:
             stmt = select(Files).where(
                 Files.file_id == file_id,
             )
-            result = session.execute(stmt).scalar_one()
+            result = to_do(FilesDo, session.execute(stmt).scalar_one())
             session.commit()
         return result
 
@@ -357,7 +353,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                   created_at_desc: bool = ...,
                   skip: int = 0,
                   limit: int = 100,
-                  ) -> list[FileDBSchemaT]:
+                  ) -> list[FilesDo]:
         """
         支持三种查询方式：
         1. select * from files where is_deleted = 0|1 and cos_cleanup_completed_at is|not null
@@ -401,14 +397,14 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                 else:
                     raise IndexNotValidException(f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
             stmt = stmt.offset(skip).limit(limit)
-            result = list(session.execute(stmt).scalars().all())
+            result = to_do_list(FilesDo, list(session.execute(stmt).scalars().all()))
             session.commit()
         return result
 
     # Archive Table
     @override
     def create_archive(self, user_id: int, ai_name: str, request_id: str, filename: str,
-                       filepath: str) -> ArchiveDBSchemaT:
+                       filepath: str) -> ArchivesDo:
         with get_session() as session:
             now = dt.datetime.now(dt.UTC)
             stmt = insert(Archives).values(
@@ -420,21 +416,21 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                 created_at=now,
                 is_deleted=Bool.FALSE,
             ).returning(Archives)
-            archive = session.execute(stmt).scalar_one()
+            archive = to_do(ArchivesDo, session.execute(stmt).scalar_one())
             session.commit()
 
             return archive
 
     @override
-    def get_archive_by_id(self, archive_id: int) -> ArchiveDBSchemaT:
+    def get_archive_by_id(self, archive_id: int) -> ArchivesDo:
         with get_session() as session:
             stmt = select(Archives).where(Archives.archive_id == archive_id)
-            archive = session.execute(stmt).scalar_one()
+            archive = to_do(ArchivesDo, session.execute(stmt).scalar_one())
             return archive
 
     @override
     def get_archives(self, user_id: int = ..., ai_name: str = ..., request_id: str = ..., is_deleted: int = ...,
-                     created_at_desc: bool = ..., skip: int = 0, limit: int = 100) -> list[ArchiveDBSchemaT]:
+                     created_at_desc: bool = ..., skip: int = 0, limit: int = 100) -> list[ArchivesDo]:
         """
         支持四种查询方式：
         1. select * from archives where is_deleted = 0|1 order by created_at asc|desc
@@ -478,14 +474,14 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                 else:
                     raise IndexNotValidException(f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
             stmt = stmt.offset(skip).limit(limit)
-            result = list(session.execute(stmt).scalars().all())
+            result = to_do_list(ArchivesDo, list(session.execute(stmt).scalars().all()))
             session.commit()
         return result
 
     # Result Table
     @override
     def create_result(self, user_id: int, ai_name: str, request_id: str, filename: str,
-                      filepath: str) -> ResultDBSchemaT:
+                      filepath: str) -> ResultsDo:
         with get_session() as session:
             stmt = insert(Results).values(
                 user_id=user_id,
@@ -494,15 +490,15 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                 file_name=filename,
                 file_path=filepath,
             ).returning(Results)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(ResultsDo, session.execute(stmt).scalar_one())
             session.commit()
             return result
 
     @override
-    def get_result_by_id(self, result_id: int) -> ResultDBSchemaT:
+    def get_result_by_id(self, result_id: int) -> ResultsDo:
         with get_session() as session:
             stmt = select(Results).where(Results.result_id == result_id)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(ResultsDo, session.execute(stmt).scalar_one())
             return result
 
     @override
@@ -514,7 +510,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                     created_at_desc: bool = ...,
                     skip: int = 0,
                     limit: int = 100,
-                    ) -> list[ResultDBSchemaT]:
+                    ) -> list[ResultsDo]:
         """
         支持四种查询方式：
         1. select * from results where is_deleted = 0|1 order by created_at asc|desc
@@ -558,14 +554,14 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                 else:
                     raise IndexNotValidException(f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
             stmt = stmt.offset(skip).limit(limit)
-            result = list(session.execute(stmt).scalars().all())
+            result = to_do_list(ResultsDo, list(session.execute(stmt).scalars().all()))
             session.commit()
         return result
 
     # Request Table
     @override
     def create_request(self, user_id: int, request_id: str, status: int, begin: BaseModel, begin_ai_name: str,
-                       root: str, parent: str) -> RequestDBSchemaT:
+                       root: str, parent: str) -> RequestsDo:
         begin_str = begin.model_dump_json(ensure_ascii=False)
         is_root = Bool.TRUE if request_id == root else Bool.FALSE
         with get_session() as session:
@@ -583,15 +579,15 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                 root=root,
                 parent=parent,
             ).returning(Requests)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(RequestsDo, session.execute(stmt).scalar_one())
             session.commit()
             return result
 
     @override
-    def get_request_by_id(self, db_id: int) -> RequestDBSchemaT:
+    def get_request_by_id(self, db_id: int) -> RequestsDo:
         with get_session() as session:
             stmt = select(Requests).where(Requests.id == db_id)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(RequestsDo, session.execute(stmt).scalar_one())
             return result
 
     @override
@@ -606,7 +602,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                      status: int = ...,
                      created_at_desc: bool = ...,
                      skip: int = 0,
-                     limit: int = 100, ) -> list[RequestDBSchemaT]:
+                     limit: int = 100, ) -> list[RequestsDo]:
         """
         支持四种查询方式：
         1. select * from requests where user_id = 1 and is_root = 0 and begin_ainame = 'xxxxx' and is_deleted = 0|1 order by created_at asc|desc
@@ -662,25 +658,25 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                 else:
                     raise IndexNotValidException(f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
             stmt = stmt.offset(skip).limit(limit)
-            result = list(session.execute(stmt).scalars().all())
+            result = to_do_list(RequestsDo, list(session.execute(stmt).scalars().all()))
             session.commit()
         return result
 
     @override
-    def update_request_status_and_completed_at(self, db_id: int, status: int) -> RequestDBSchemaT:
+    def update_request_status_and_completed_at(self, db_id: int, status: int) -> RequestsDo:
         with get_session() as session:
             now = dt.datetime.now()
             stmt = update(Requests).where(Requests.id == db_id).values(
                 status=status,
                 completed_at=now,
             ).returning(Requests)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(RequestsDo, session.execute(stmt).scalar_one())
             session.commit()
             return result
 
     # Upload Table
     @override
-    def create_upload(self, upload_path: str, user_id: int, origin_name: str, is_public: int) -> UploadDBSchemaT:
+    def create_upload(self, upload_path: str, user_id: int, origin_name: str, is_public: int) -> UploadsDo:
         with get_session() as session:
             now = dt.datetime.now()
             stmt = insert(Uploads).values(
@@ -691,43 +687,43 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
                 created_at=now,
                 status=UploadStatus.UPLOADING,
             ).returning(Uploads)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(UploadsDo, session.execute(stmt).scalar_one())
             session.commit()
             return result
 
     @override
-    def get_upload_by_id(self, db_id: int) -> UploadDBSchemaT:
+    def get_upload_by_id(self, db_id: int) -> UploadsDo:
         with get_session() as session:
             stmt = select(Uploads).where(Uploads.id == db_id)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(UploadsDo, session.execute(stmt).scalar_one())
             session.commit()
             return result
 
     @override
-    def get_upload_by_path(self, upload_path: str) -> UploadDBSchemaT:
+    def get_upload_by_path(self, upload_path: str) -> UploadsDo:
         with get_session() as session:
             stmt = select(Uploads).where(Uploads.upload_path == upload_path)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(UploadsDo, session.execute(stmt).scalar_one())
             session.commit()
             return result
 
     @override
-    def update_status_by_id(self, db_id: int, status: int) -> UploadDBSchemaT:
+    def update_status_by_id(self, db_id: int, status: int) -> UploadsDo:
         with get_session() as session:
             stmt = update(Uploads).where(Uploads.id == db_id).values(
                 status=status,
             ).returning(Uploads)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(UploadsDo, session.execute(stmt).scalar_one())
             session.commit()
             return result
 
     @override
-    def update_status_by_path(self, upload_path: str, status: int) -> UploadDBSchemaT:
+    def update_status_by_path(self, upload_path: str, status: int) -> UploadsDo:
         with get_session() as session:
             stmt = update(Uploads).where(Uploads.upload_path == upload_path).values(
                 status=status,
             ).returning(Uploads)
-            result = session.execute(stmt).scalar_one()
+            result = to_do(UploadsDo, session.execute(stmt).scalar_one())
             session.commit()
             return result
 
@@ -735,9 +731,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper[
 mysql_db_storage_helper = MySqlDbStorageHelper()
 
 
-class MysqlDbStorageHelperBuilder(BaseDbStorageHelperBuilder[
-                                      User, Files, Archives, Results, Requests, Uploads,
-                                  ]):
+class MysqlDbStorageHelperBuilder(BaseDbStorageHelperBuilder):
 
     @override
     def name(self) -> str:

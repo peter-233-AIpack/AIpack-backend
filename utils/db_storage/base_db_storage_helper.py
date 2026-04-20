@@ -1,8 +1,99 @@
+import datetime as dt
 from abc import ABC, abstractmethod
-from typing import Any, Generic
-from pydantic import BaseModel
-from utils.misc.const import UserDBSchemaT, FileDBSchemaT, ArchiveDBSchemaT, ResultDBSchemaT, RequestDBSchemaT, \
-    UploadDBSchemaT
+from typing import Any, TypeVar
+from pydantic import BaseModel, ConfigDict
+
+from utils.misc.const import DoT
+
+
+class UserDo(BaseModel):
+    user_id: int
+    username: str
+    email: str
+    gender: int
+    password_hash: str
+    created_at: dt.datetime
+    is_deleted: int
+    role: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilesDo(BaseModel):
+    file_id: int
+    user_id: int
+    is_public: int
+    file_name: str
+    file_path: str
+    created_at: dt.datetime
+    is_deleted: int
+    cos_cleanup_completed_at: dt.datetime | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ArchivesDo(BaseModel):
+    archive_id: int
+    user_id: int
+    ai_name: str
+    request_id: str
+    file_name: str
+    file_path: str
+    created_at: dt.datetime
+    is_deleted: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ResultsDo(BaseModel):
+    result_id: int
+    user_id: int
+    ai_name: str
+    request_id: str
+    file_name: str
+    file_path: str
+    created_at: dt.datetime
+    is_deleted: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class RequestsDo(BaseModel):
+    id: int
+    request_id: str
+    user_id: int
+    status: int
+    begin: str
+    begin_ainame: str | None
+    created_at: dt.datetime
+    completed_at: dt.datetime | None
+    is_deleted: int
+    is_root: int
+    parent: str | None
+    root: str | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UploadsDo(BaseModel):
+    id: int
+    upload_path: str
+    user_id: int
+    is_public: int
+    origin_name: str
+    created_at: dt.datetime
+    status: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+
+def to_do(do_cls: type[DoT], orm_obj: Any) -> DoT:
+    return do_cls.model_validate(orm_obj, from_attributes=True)
+
+
+def to_do_list(do_cls: type[DoT], orm_objs: list[Any]) -> list[DoT]:
+    return [to_do(do_cls, orm_obj) for orm_obj in orm_objs]
 
 
 class Gender:
@@ -35,8 +126,7 @@ class Role:
     CLIENT = 2
 
 
-class BaseDbStorageHelper(ABC, Generic[
-    UserDBSchemaT, FileDBSchemaT, ArchiveDBSchemaT, ResultDBSchemaT, RequestDBSchemaT, UploadDBSchemaT]):
+class BaseDbStorageHelper(ABC):
     # User Table
     @abstractmethod
     def create_user(self,
@@ -45,7 +135,7 @@ class BaseDbStorageHelper(ABC, Generic[
                     password_hash: str,
                     gender: int = Gender.UNKNOWN,
                     role: int = Role.CLIENT,
-                    ) -> UserDBSchemaT:
+                    ) -> UserDo:
         """
         数据库创建新用户
 
@@ -64,7 +154,7 @@ class BaseDbStorageHelper(ABC, Generic[
 
     @abstractmethod
     def get_user_by_id(self,
-                       user_id: int) -> UserDBSchemaT:
+                       user_id: int) -> UserDo:
         """
         根据用户ID获取用户
 
@@ -79,7 +169,7 @@ class BaseDbStorageHelper(ABC, Generic[
 
     @abstractmethod
     def get_user_by_email(self,
-                          email: str) -> UserDBSchemaT:
+                          email: str) -> UserDo:
         """
         根据邮箱获取用户
 
@@ -115,7 +205,7 @@ class BaseDbStorageHelper(ABC, Generic[
                     filename: str,
                     filepath: str,
                     is_public: int,
-                    ) -> FileDBSchemaT:
+                    ) -> FilesDo:
         """
         数据库创建新文件
 
@@ -133,7 +223,7 @@ class BaseDbStorageHelper(ABC, Generic[
 
     @abstractmethod
     def get_file_by_id(self,
-                       file_id: int) -> FileDBSchemaT:
+                       file_id: int) -> FilesDo:
         """
 
         根据文件ID获取文件
@@ -187,7 +277,7 @@ class BaseDbStorageHelper(ABC, Generic[
                   created_at_desc: bool = ...,
                   skip: int = 0,
                   limit: int = 100,
-                  ) -> list[FileDBSchemaT]:
+                  ) -> list[FilesDo]:
         """
         获取用户文件列表
 
@@ -213,7 +303,7 @@ class BaseDbStorageHelper(ABC, Generic[
                        request_id: str,
                        filename: str,
                        filepath: str,
-                       ) -> ArchiveDBSchemaT:
+                       ) -> ArchivesDo:
         """
         数据库创建新归档记录
 
@@ -232,7 +322,7 @@ class BaseDbStorageHelper(ABC, Generic[
 
     @abstractmethod
     def get_archive_by_id(self,
-                          archive_id: int) -> ArchiveDBSchemaT:
+                          archive_id: int) -> ArchivesDo:
         """
         根据归档记录ID获取归档记录
 
@@ -254,7 +344,7 @@ class BaseDbStorageHelper(ABC, Generic[
                      created_at_desc: bool = ...,
                      skip: int = 0,
                      limit: int = 100,
-                     ) -> list[ArchiveDBSchemaT]:
+                     ) -> list[ArchivesDo]:
         """
         获取归档记录列表
 
@@ -281,7 +371,7 @@ class BaseDbStorageHelper(ABC, Generic[
                       request_id: str,
                       filename: str,
                       filepath: str,
-                      ) -> ResultDBSchemaT:
+                      ) -> ResultsDo:
         """
         数据库创建新结果记录
 
@@ -299,7 +389,7 @@ class BaseDbStorageHelper(ABC, Generic[
 
     @abstractmethod
     def get_result_by_id(self,
-                         result_id: int) -> ResultDBSchemaT:
+                         result_id: int) -> ResultsDo:
         """
         根据结果记录ID获取结果记录
 
@@ -321,7 +411,7 @@ class BaseDbStorageHelper(ABC, Generic[
                     created_at_desc: bool = ...,
                     skip: int = 0,
                     limit: int = 100,
-                    ) -> list[ResultDBSchemaT]:
+                    ) -> list[ResultsDo]:
         """
         获取结果记录列表
 
@@ -350,7 +440,7 @@ class BaseDbStorageHelper(ABC, Generic[
                        begin_ai_name: str,
                        root: str,
                        parent: str,
-                       ) -> RequestDBSchemaT:
+                       ) -> RequestsDo:
         """
         数据库创建新请求记录
 
@@ -371,7 +461,7 @@ class BaseDbStorageHelper(ABC, Generic[
 
     @abstractmethod
     def get_request_by_id(self,
-                          db_id: int) -> RequestDBSchemaT:
+                          db_id: int) -> RequestsDo:
         """
         根据请求记录ID获取请求记录
 
@@ -397,7 +487,7 @@ class BaseDbStorageHelper(ABC, Generic[
                      created_at_desc: bool = ...,
                      skip: int = 0,
                      limit: int = 100,
-                     ) -> list[RequestDBSchemaT]:
+                     ) -> list[RequestsDo]:
         """
         获取请求记录列表
 
@@ -424,7 +514,7 @@ class BaseDbStorageHelper(ABC, Generic[
     def update_request_status_and_completed_at(self,
                                                db_id: int,
                                                status: int,
-                                               ) -> RequestDBSchemaT:
+                                               ) -> RequestsDo:
         """
         更新请求记录的状态和完成时间
 
@@ -446,7 +536,7 @@ class BaseDbStorageHelper(ABC, Generic[
                       user_id: int,
                       origin_name: str,
                       is_public: int,
-                      ) -> UploadDBSchemaT:
+                      ) -> UploadsDo:
         """
         创建上传记录
 
@@ -464,7 +554,7 @@ class BaseDbStorageHelper(ABC, Generic[
 
     @abstractmethod
     def get_upload_by_id(self,
-                         db_id: int) -> UploadDBSchemaT:
+                         db_id: int) -> UploadsDo:
         """
         根据上传记录ID获取上传记录
 
@@ -479,7 +569,7 @@ class BaseDbStorageHelper(ABC, Generic[
 
     @abstractmethod
     def get_upload_by_path(self,
-                           upload_path: str) -> UploadDBSchemaT:
+                           upload_path: str) -> UploadsDo:
         """
         根据上传文件的key获取上传记录
 
@@ -496,7 +586,7 @@ class BaseDbStorageHelper(ABC, Generic[
     def update_status_by_id(self,
                             db_id: int,
                             status: int,
-                            ) -> UploadDBSchemaT:
+                            ) -> UploadsDo:
         """
         根据上传记录ID更新上传记录的公开状态
 
@@ -514,7 +604,7 @@ class BaseDbStorageHelper(ABC, Generic[
     def update_status_by_path(self,
                               upload_path: str,
                               status: int,
-                              ) -> UploadDBSchemaT:
+                              ) -> UploadsDo:
         """
         根据上传文件的key更新上传记录的公开状态
 
@@ -529,8 +619,7 @@ class BaseDbStorageHelper(ABC, Generic[
         pass
 
 
-class BaseDbStorageHelperBuilder(ABC, Generic[
-    UserDBSchemaT, FileDBSchemaT, ArchiveDBSchemaT, ResultDBSchemaT, RequestDBSchemaT, UploadDBSchemaT]):
+class BaseDbStorageHelperBuilder(ABC):
     @abstractmethod
     def name(self) -> str:
         """
@@ -539,8 +628,7 @@ class BaseDbStorageHelperBuilder(ABC, Generic[
         pass
 
     @abstractmethod
-    def create(self) -> BaseDbStorageHelper[
-        UserDBSchemaT, FileDBSchemaT, ArchiveDBSchemaT, ResultDBSchemaT, RequestDBSchemaT, UploadDBSchemaT]:
+    def create(self) -> BaseDbStorageHelper:
         """
         创建数据库助手实例
         """
