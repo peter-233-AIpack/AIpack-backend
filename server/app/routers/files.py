@@ -1,7 +1,6 @@
 import hashlib
 import hmac
 import json
-import logging
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Body

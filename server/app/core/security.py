@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from fastapi.encoders import jsonable_encoder
 from jose import jwt
 
+from utils.misc.const import HOUR_SEC
 from utils.misc.settings import settings
 
 
@@ -20,7 +21,7 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     if expires_delta:
         expire = datetime.now(dt.UTC) + expires_delta
     else:
-        expire = datetime.now(dt.UTC) + timedelta(minutes=60)
+        expire = datetime.now(dt.UTC) + timedelta(seconds=3 * HOUR_SEC)
     expire = expire.timestamp()
     to_encode.update({"exp": expire})
     to_encode = jsonable_encoder(to_encode)

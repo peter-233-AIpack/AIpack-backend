@@ -252,7 +252,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                 is_deleted=Bool.FALSE,
                 role=role,
             ).returning(User)
-            result = to_do(UserDo, session.execute(stmt).scalar_one())
+            result = to_do(UserDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
         return result
 
@@ -262,7 +262,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
             stmt = select(User).where(
                 User.user_id == user_id,
             )
-            result = to_do(UserDo, session.execute(stmt).scalar_one())
+            result = to_do(UserDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
         return result
 
@@ -272,7 +272,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
             stmt = select(User).where(
                 User.email == email,
             )
-            result = to_do(UserDo, session.execute(stmt).scalar_one())
+            result = to_do(UserDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
         return result
 
@@ -303,7 +303,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                 is_deleted=Bool.FALSE,
                 cos_cleanup_completed_at=None,
             ).returning(Files)
-            result = to_do(FilesDo, session.execute(stmt).scalar_one())
+            result = to_do(FilesDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
         return result
 
@@ -313,7 +313,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
             stmt = select(Files).where(
                 Files.file_id == file_id,
             )
-            result = to_do(FilesDo, session.execute(stmt).scalar_one())
+            result = to_do(FilesDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
         return result
 
@@ -420,7 +420,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                 created_at=now,
                 is_deleted=Bool.FALSE,
             ).returning(Archives)
-            archive = to_do(ArchivesDo, session.execute(stmt).scalar_one())
+            archive = to_do(ArchivesDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
 
             return archive
@@ -429,7 +429,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
     def get_archive_by_id(self, archive_id: int) -> ArchivesDo:
         with get_session() as session:
             stmt = select(Archives).where(Archives.archive_id == archive_id)
-            archive = to_do(ArchivesDo, session.execute(stmt).scalar_one())
+            archive = to_do(ArchivesDo, session.execute(stmt).scalar_one_or_none())
             return archive
 
     @override
@@ -498,7 +498,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                 file_name=filename,
                 file_path=filepath,
             ).returning(Results)
-            result = to_do(ResultsDo, session.execute(stmt).scalar_one())
+            result = to_do(ResultsDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
             return result
 
@@ -506,7 +506,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
     def get_result_by_id(self, result_id: int) -> ResultsDo:
         with get_session() as session:
             stmt = select(Results).where(Results.result_id == result_id)
-            result = to_do(ResultsDo, session.execute(stmt).scalar_one())
+            result = to_do(ResultsDo, session.execute(stmt).scalar_one_or_none())
             return result
 
     @override
@@ -591,7 +591,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                 root=root,
                 parent=parent,
             ).returning(Requests)
-            result = to_do(RequestsDo, session.execute(stmt).scalar_one())
+            result = to_do(RequestsDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
             return result
 
@@ -599,7 +599,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
     def get_request_by_id(self, db_id: int) -> RequestsDo:
         with get_session() as session:
             stmt = select(Requests).where(Requests.id == db_id)
-            result = to_do(RequestsDo, session.execute(stmt).scalar_one())
+            result = to_do(RequestsDo, session.execute(stmt).scalar_one_or_none())
             return result
 
     @override
@@ -686,7 +686,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                 status=status,
                 completed_at=now,
             ).returning(Requests)
-            result = to_do(RequestsDo, session.execute(stmt).scalar_one())
+            result = to_do(RequestsDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
             return result
 
@@ -703,7 +703,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                 created_at=now,
                 status=UploadStatus.UPLOADING,
             ).returning(Uploads)
-            result = to_do(UploadsDo, session.execute(stmt).scalar_one())
+            result = to_do(UploadsDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
             return result
 
@@ -711,7 +711,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
     def get_upload_by_id(self, db_id: int) -> UploadsDo:
         with get_session() as session:
             stmt = select(Uploads).where(Uploads.id == db_id)
-            result = to_do(UploadsDo, session.execute(stmt).scalar_one())
+            result = to_do(UploadsDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
             return result
 
@@ -719,7 +719,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
     def get_upload_by_path(self, upload_path: str) -> UploadsDo:
         with get_session() as session:
             stmt = select(Uploads).where(Uploads.upload_path == upload_path)
-            result = to_do(UploadsDo, session.execute(stmt).scalar_one())
+            result = to_do(UploadsDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
             return result
 
@@ -729,7 +729,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
             stmt = update(Uploads).where(Uploads.id == db_id).values(
                 status=status,
             ).returning(Uploads)
-            result = to_do(UploadsDo, session.execute(stmt).scalar_one())
+            result = to_do(UploadsDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
             return result
 
@@ -739,7 +739,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
             stmt = update(Uploads).where(Uploads.upload_path == upload_path).values(
                 status=status,
             ).returning(Uploads)
-            result = to_do(UploadsDo, session.execute(stmt).scalar_one())
+            result = to_do(UploadsDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
             return result
 

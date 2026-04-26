@@ -1,6 +1,7 @@
 import datetime as dt
 from abc import ABC, abstractmethod
-from typing import Any, TypeVar
+from typing import Any, overload
+from types import EllipsisType
 from pydantic import BaseModel, ConfigDict
 
 from utils.misc.const import DoT
@@ -87,13 +88,24 @@ class UploadsDo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+@overload
+def to_do(do_cls: type[DoT], orm_obj: None) -> None: ...
 
-def to_do(do_cls: type[DoT], orm_obj: Any) -> DoT:
+
+@overload
+def to_do(do_cls: type[DoT], orm_obj: Any) -> DoT: ...
+
+
+def to_do(do_cls: type[DoT], orm_obj: Any | None) -> DoT | None:
+    if orm_obj is None:
+        return None
     return do_cls.model_validate(orm_obj, from_attributes=True)
 
 
 def to_do_list(do_cls: type[DoT], orm_objs: list[Any]) -> list[DoT]:
-    return [to_do(do_cls, orm_obj) for orm_obj in orm_objs]
+    results =  [to_do(do_cls, orm_obj) for orm_obj in orm_objs]
+    final_results = [result for result in results if result is not None]
+    return final_results
 
 
 class Gender:
@@ -270,11 +282,11 @@ class BaseDbStorageHelper(ABC):
 
     @abstractmethod
     def get_files(self,
-                  user_id: int = ...,
-                  is_public: int = ...,
-                  cos_cleanup_completed_at_null: bool = ...,
-                  is_deleted: int = ...,
-                  created_at_desc: bool = ...,
+                  user_id: int | EllipsisType = ...,
+                  is_public: int | EllipsisType = ...,
+                  cos_cleanup_completed_at_null: bool | EllipsisType = ...,
+                  is_deleted: int | EllipsisType = ...,
+                  created_at_desc: bool | EllipsisType = ...,
                   skip: int = 0,
                   limit: int = 100,
                   ) -> list[FilesDo]:
@@ -337,11 +349,11 @@ class BaseDbStorageHelper(ABC):
 
     @abstractmethod
     def get_archives(self,
-                     user_id: int = ...,
-                     ai_name: str = ...,
-                     request_id: str = ...,
-                     is_deleted: int = ...,
-                     created_at_desc: bool = ...,
+                     user_id: int | EllipsisType = ...,
+                     ai_name: str | EllipsisType = ...,
+                     request_id: str | EllipsisType = ...,
+                     is_deleted: int | EllipsisType = ...,
+                     created_at_desc: bool | EllipsisType = ...,
                      skip: int = 0,
                      limit: int = 100,
                      ) -> list[ArchivesDo]:
@@ -404,11 +416,11 @@ class BaseDbStorageHelper(ABC):
 
     @abstractmethod
     def get_results(self,
-                    user_id: int = ...,
-                    ai_name: str = ...,
-                    request_id: str = ...,
-                    is_deleted: int = ...,
-                    created_at_desc: bool = ...,
+                    user_id: int | EllipsisType = ...,
+                    ai_name: str | EllipsisType = ...,
+                    request_id: str | EllipsisType = ...,
+                    is_deleted: int | EllipsisType = ...,
+                    created_at_desc: bool | EllipsisType = ...,
                     skip: int = 0,
                     limit: int = 100,
                     ) -> list[ResultsDo]:
@@ -476,15 +488,15 @@ class BaseDbStorageHelper(ABC):
 
     @abstractmethod
     def get_requests(self,
-                     user_id: int = ...,
-                     begin_ai_name: str = ...,
-                     is_deleted: int = ...,
-                     is_root: int = ...,
-                     root: str = ...,
-                     parent: str = ...,
-                     request_id: str = ...,
-                     status: int = ...,
-                     created_at_desc: bool = ...,
+                     user_id: int | EllipsisType = ...,
+                     begin_ai_name: str | EllipsisType = ...,
+                     is_deleted: int | EllipsisType = ...,
+                     is_root: int | EllipsisType = ...,
+                     root: str | EllipsisType = ...,
+                     parent: str | EllipsisType = ...,
+                     request_id: str | EllipsisType = ...,
+                     status: int | EllipsisType = ...,
+                     created_at_desc: bool | EllipsisType = ...,
                      skip: int = 0,
                      limit: int = 100,
                      ) -> list[RequestsDo]:
@@ -521,7 +533,6 @@ class BaseDbStorageHelper(ABC):
         Args:
             db_id: 请求记录ID
             status: 请求状态
-            completed_at: 完成时间
 
         Returns:
             更新后的请求记录对象，和具体的数据库驱动定义类相关

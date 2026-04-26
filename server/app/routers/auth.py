@@ -24,8 +24,7 @@ async def register(user: UserCreate):
     if db_user:
         raise AIPackException(StatusCode.EMAIL_ALREADY_REGISTERED)
     hashed_password = get_password_hash(user.password)
-    user_obj = db_helper.create_user(user.username, user.email, hashed_password,
-                                     user.gender.value if hasattr(user.gender, 'value') else Gender.UNKNOWN.value)
+    user_obj = db_helper.create_user(user.username, user.email, hashed_password, user.gender)
     return ResponseVo.success(None, "user registered successfully")
 
 
