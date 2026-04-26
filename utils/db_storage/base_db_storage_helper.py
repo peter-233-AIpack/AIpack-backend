@@ -628,7 +628,7 @@ class BaseDbStorageHelperBuilder(ABC):
         pass
 
     @abstractmethod
-    def create(self) -> BaseDbStorageHelper:
+    def create(self, **kwargs) -> BaseDbStorageHelper:
         """
         创建数据库助手实例
         """

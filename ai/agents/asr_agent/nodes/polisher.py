@@ -4,13 +4,14 @@ from langgraph.types import Command
 
 from ai.agents.asr_agent.const import TRANSCRIBE_POLISH_LLM_GROUP, TRANSCRIBE_POLISH_PROMPT_PATH
 from ai.agents.asr_agent.state.asr_state import PolishWorkerState, Segment
+from utils.log.setup import LogHelper
 from utils.llm.llm_provider import LLMProvider
 from utils.misc.msic import load_prompt
 
 from langgraph.runtime import Runtime
 from ai.agents.base_agent import BaseContext
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 def polisher(state: PolishWorkerState, runtime: Runtime[BaseContext]) -> Command:
     """

@@ -4,7 +4,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi import Request
 
 from server.app.dependencies.auth import get_current_user
-from server.app.models.response import AIPackException, StatusCode
+from utils.misc.exceptions import AIPackException, StatusCode
 from server.app.models.user import User
 from utils.db_storage.base_db_storage_helper import Role
 

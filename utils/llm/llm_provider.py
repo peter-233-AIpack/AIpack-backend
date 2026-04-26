@@ -4,7 +4,7 @@ from utils.llm.base_llm_builder import BaseLLMBuilder
 from utils.llm.deepseek32special_llm_builder import Deepseek32SpecialLLMBuilder
 from utils.llm.gemini25flash_llm_builder import Gemini25FlashLLMBuilder
 from utils.llm.grok4fast_llm_builder import Grok4FastLLMBuilder
-from utils.misc.exceptions import HelperNotFound
+from utils.misc.exceptions import AIPackException, StatusCode
 
 llm_builders: tuple[BaseLLMBuilder, ...] = (
     Deepseek32SpecialLLMBuilder(),
@@ -34,4 +34,4 @@ class LLMProvider:
             builder = name_builder_dict[group_name]
             return builder.create()
         else:
-            raise HelperNotFound(f"LLM for group {group_name} not found.")
+            raise AIPackException(StatusCode.HELPER_NOT_FOUND, message=f"LLM for group {group_name} not found.")

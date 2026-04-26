@@ -1,3 +1,4 @@
+import json
 from typing import override, Any
 
 from tencentcloud.common.credential import Credential
@@ -5,6 +6,13 @@ from tencentcloud.sts.v20180813.models import GetFederationTokenRequest
 from tencentcloud.sts.v20180813.sts_client import StsClient
 
 from utils.credential.base_credential_helper import BaseCredentialHelper, Cred, BaseCredentialHelperBuilder
+from utils.misc.settings import settings
+
+secret_id: str = settings.tencent_cloud.secret_id
+secret_key: str = settings.tencent_cloud.secret_key
+token: None = None
+region: str = "ap-beijing"
+scheme = 'https'
 
 
 class TencentCredentialHelper(BaseCredentialHelper):
@@ -13,10 +21,10 @@ class TencentCredentialHelper(BaseCredentialHelper):
         kwargs: secret_id, secret_key, token, region
         """
         super().__init__(**kwargs)
-        self.secret_id = kwargs.get("secret_id")
-        self.secret_key = kwargs.get("secret_key")
-        self.token = kwargs.get("token", None)
-        self.region = kwargs.get("region")
+        self.secret_id = secret_id
+        self.secret_key = secret_key
+        self.token = token
+        self.region = region
         self.credential = Credential(self.secret_id, self.secret_key, self.token)
         self.client = StsClient(self.credential, self.region)
 
@@ -47,9 +55,7 @@ class TencentCredentialHelper(BaseCredentialHelper):
         )
         return cred
 
-
-kwargs_helper_dict: dict[dict[str, Any], TencentCredentialHelper] = dict()
-
+helper = TencentCredentialHelper()
 
 class TencentCredentialHelperBuilder(BaseCredentialHelperBuilder):
     @override
@@ -61,6 +67,4 @@ class TencentCredentialHelperBuilder(BaseCredentialHelperBuilder):
         """
         kwargs: secret_id, secret_key, token, region
         """
-        if kwargs not in kwargs_helper_dict:
-            kwargs_helper_dict[kwargs] = TencentCredentialHelper(**kwargs)
-        return kwargs_helper_dict[kwargs]
+        return helper

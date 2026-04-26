@@ -9,9 +9,10 @@ from ai.agents.asr_agent.const import ASR_STATE_VERSION
 from ai.agents.asr_agent.state.asr_state import ASRInputState
 from ai.agents.base_agent import BaseContext, RunnableConfigConfigurable
 from ai.agents.interview_analysis_agent.states.interview_analysis_state import InterviewAnalysisOverallState
+from utils.log.setup import LogHelper
 from utils.misc.msic import get_uuid
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 
 def transcribe_executor(state: InterviewAnalysisOverallState, runtime: Runtime[BaseContext]) -> Command:
@@ -49,7 +50,8 @@ def transcribe_executor(state: InterviewAnalysisOverallState, runtime: Runtime[B
     )
     logger.info(f"ASR模型准备执行，请求ID: {asr_request_id}", extra=runtime.context.model_dump())
     output_asr_state, asr_context, asr_config, asr_configurable = asr_agent.invoke(asr_state, asr_context, asr_config,
-                                                                                   asr_configurable)
+                                                                                   asr_configurable,
+                                                                                   raise_exceptions=True)
     logger.info(f"ASR模型执行完成，请求ID: {asr_request_id}", extra=runtime.context.model_dump())
     return Command(
         update={

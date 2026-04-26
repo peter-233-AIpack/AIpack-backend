@@ -5,10 +5,11 @@ from langgraph.types import Command
 from ai.agents.base_agent import BaseContext
 from ai.agents.paper_translate_agent.const import TRANSLATER_LLM_GROUP, TRANSLATOR_PROMPT
 from ai.agents.paper_translate_agent.states.paper_translate_state import ParagraphWorkerState, Paragraph
+from utils.log.setup import LogHelper
 from utils.llm.llm_provider import LLMProvider
 from utils.misc.msic import load_prompt
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 def translator(state: ParagraphWorkerState, runtime: Runtime[BaseContext]) -> Command:
     """

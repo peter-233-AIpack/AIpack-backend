@@ -13,10 +13,16 @@ from utils.cos_storage.base_cos_storage_helper import CosStorageType
 from utils.cos_storage.cos_storage_helper_provider import CosStorageHelperProvider
 from utils.db_storage.base_db_storage_helper import RequestStatus
 from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
+from utils.log.setup import LogHelper
 from utils.local_storage.base_local_storage_helper import LocalStorageType
 from utils.local_storage.local_storage_helper_provider import LocalStorageHelperProvider
 from utils.misc.const import OutputStateT, InputStateT, OverallStateT
-from utils.misc.exceptions import AgentNotInitialized, ParamsInvalid
+from utils.misc.exceptions import (
+    AIPackException,
+    StatusCode,
+    resolve_status_log_level,
+    should_include_traceback,
+)
 from utils.misc.msic import get_uuid
 from utils.misc.settings import settings
 
@@ -24,8 +30,50 @@ LOCAL_STORAGE_HELPER_TYPE = "v1"
 DB_STORAGE_HELPER_TYPE = "mysql"
 COS_STORAGE_HELPER_TYPE = "tencent"
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 tracer = trace.get_tracer(__name__)
+
+
+def _resolve_background_exception_log_level(exc: AIPackException) -> int:
+    return resolve_status_log_level(exc.status_code)
+
+
+def _build_background_log_extra(
+        context: "BaseContext",
+        exc: Exception,
+        exception_domain: str,
+) -> dict[str, Any]:
+    fields = {
+        "request_id": context.request_id,
+        "user_id": context.user_id,
+        "ai_name": context.ai_name,
+        "exception_type": type(exc).__name__,
+        "exception_message": str(exc),
+        "exception_domain": exception_domain,
+    }
+    if isinstance(exc, AIPackException):
+        fields["error_code"] = exc.status_code.name
+        fields["status_code"] = exc.code
+        fields["error_data"] = exc.data
+    return fields
+
+
+def _log_invoke_exception(context: "BaseContext", exc: Exception) -> None:
+    if isinstance(exc, AIPackException):
+        log_level = _resolve_background_exception_log_level(exc)
+        logger.log(
+            log_level,
+            "Background agent task failed",
+            extra=_build_background_log_extra(context, exc, exception_domain="utils"),
+            exc_info=(type(exc), exc, exc.__traceback__) if should_include_traceback(exc.status_code) else None,
+        )
+        return
+
+    logger.error(
+        "Background agent task failed",
+        extra=_build_background_log_extra(context, exc, exception_domain="unexpected"),
+        exc_info=(type(exc), exc, exc.__traceback__),
+    )
 
 
 class RunnableConfigConfigurable(TypedDict, total=False):
@@ -119,8 +167,9 @@ class BaseAgent(ABC, Generic[OverallStateT, InputStateT, OutputStateT]):
                state: InputStateT,
                context: BaseContext,
                config: RunnableConfig,
-               configurable: RunnableConfigConfigurable
-               ) -> tuple[OutputStateT, BaseContext, RunnableConfig, RunnableConfigConfigurable]:
+               configurable: RunnableConfigConfigurable,
+               raise_exceptions: bool = False,
+               ) -> tuple[OutputStateT, BaseContext, RunnableConfig, RunnableConfigConfigurable] | None:
         """
         执行Agent调用
 
@@ -129,75 +178,87 @@ class BaseAgent(ABC, Generic[OverallStateT, InputStateT, OutputStateT]):
             context: 运行上下文
             config: RunnableConfig
             configurable: RunnableConfigConfigurable
+            raise_exceptions: 是否抛出异常，默认False
 
         Returns:
             tuple[OutputStateT, BaseContext, RunnableConfig, RunnableConfigConfigurable]: 输出状态、上下文、RunnableConfig、RunnableConfigConfigurable
 
         """
-        with tracer.start_as_current_span(self.name()) as span:
-            if self.agent is None:
-                err = AgentNotInitialized("Agent is not built. Please call super().__init__ in your __init__ first.")
-                logger.error(err, extra=context.model_dump(), exc_info=err)
-                raise err
-
-            if context.request_id != configurable['thread_id']:
-                err = ParamsInvalid("context.request_id must be equal to configurable.thread_id")
-                logger.error(err, extra=context.model_dump(), exc_info=err)
-                raise err
-
-            user_id = context.user_id
-            request_id = context.request_id
-
-            local_helper = LocalStorageHelperProvider.get_helper(LOCAL_STORAGE_HELPER_TYPE)
-            db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-            cos_helper = CosStorageHelperProvider.get_helper(COS_STORAGE_HELPER_TYPE)
-
-            # 在数据库开启事务
-            req = db_helper.create_request(
-                user_id, request_id, RequestStatus.RUNNING, state,
-                self.name(), context.root, context.parent,
-            )
-            try:
-                # 补充配置
-                if configurable.get('thread_id', ...) is ...:
-                    configurable['thread_id'] = get_uuid()
-                if configurable.get('checkpoint_id', ...) is not ...:
-                    state = None
-                configurable_dict = cast(dict[str, str], cast(object, configurable))
-                config['configurable'] = configurable_dict
-
-                # 执行代理调用
-                output_state_dict = self.agent.invoke(
-                    input=state,
-                    config=config,
-                    context=context,
-                    durability='sync',
-                )
-                output_state = self._dict_to_schema(output_state_dict, 'output')
-
-                # 存储输出结果到COS和数据库
-                logger.info(f"output_state_dict: {output_state_dict}")
-                output_dict = self._state_to_output(output_state, context, config, configurable)
-                for cos_filename, tmp_filename in output_dict.items():
-                    # 从临时存储中读取数据并上传到COS
-                    local_path = local_helper.get_local_path(LocalStorageType.TMP, tmp_filename)
-                    cos_helper.store(CosStorageType.RESULT, user_id, self.name(),
-                                     cos_filename, data_local_path=local_path)
-
-                    # 存储结果到数据库
-                    result = db_helper.create_result(
-                        user_id, self.name(), request_id, cos_filename, cos_filename,
+        try:
+            with tracer.start_as_current_span(self.name()) as span:
+                if self.agent is None:
+                    err = AIPackException(
+                        StatusCode.AGENT_NOT_INITIALIZED,
+                        message="Agent is not built. Please call super().__init__ in your __init__ first.",
                     )
+                    raise err
 
-                    # 从临时存储中删除数据
-                    local_helper.delete(LocalStorageType.TMP, tmp_filename)
-                logger.info(f"output_dict: {output_dict}")
-                db_helper.update_request_status_and_completed_at(req.id, RequestStatus.COMPLETED)
-            except Exception as e:
-                db_helper.update_request_status_and_completed_at(req.id, RequestStatus.FAILED)
-                raise e
+                if context.request_id != configurable['thread_id']:
+                    err = AIPackException(
+                        StatusCode.PARAMS_INVALID,
+                        message="context.request_id must be equal to configurable.thread_id",
+                    )
+                    raise err
 
-            return output_state, context, config, configurable
+                user_id = context.user_id
+                request_id = context.request_id
+
+                local_helper = LocalStorageHelperProvider.get_helper(LOCAL_STORAGE_HELPER_TYPE)
+                db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
+                cos_helper = CosStorageHelperProvider.get_helper(COS_STORAGE_HELPER_TYPE)
+
+                # 在数据库开启事务
+                req = db_helper.create_request(
+                    user_id, request_id, RequestStatus.RUNNING, state,
+                    self.name(), context.root, context.parent,
+                )
+                try:
+                    # 补充配置
+                    if configurable.get('thread_id', ...) is ...:
+                        configurable['thread_id'] = get_uuid()
+                    if configurable.get('checkpoint_id', ...) is not ...:
+                        state = None
+                    configurable_dict = cast(dict[str, str], cast(object, configurable))
+                    config['configurable'] = configurable_dict
+
+                    # 执行代理调用
+                    output_state_dict = self.agent.invoke(
+                        input=state,
+                        config=config,
+                        context=context,
+                        durability='sync',
+                    )
+                    output_state = self._dict_to_schema(output_state_dict, 'output')
+
+                    # 存储输出结果到COS和数据库
+                    logger.info(f"output_state_dict: {output_state_dict}")
+                    output_dict = self._state_to_output(output_state, context, config, configurable)
+                    for cos_filename, tmp_filename in output_dict.items():
+                        # 从临时存储中读取数据并上传到COS
+                        local_path = local_helper.get_local_path(LocalStorageType.TMP, tmp_filename)
+                        cos_helper.store(CosStorageType.RESULT, user_id, self.name(),
+                                         cos_filename, data_local_path=local_path)
+
+                        # 存储结果到数据库
+                        result = db_helper.create_result(
+                            user_id, self.name(), request_id, cos_filename, cos_filename,
+                        )
+
+                        # 从临时存储中删除数据
+                        local_helper.delete(LocalStorageType.TMP, tmp_filename)
+                    logger.info(f"output_dict: {output_dict}")
+                    db_helper.update_request_status_and_completed_at(req.id, RequestStatus.COMPLETED)
+                except Exception:
+                    db_helper.update_request_status_and_completed_at(req.id, RequestStatus.FAILED)
+                    raise
+
+                return output_state, context, config, configurable
+        except Exception as exc:
+            if raise_exceptions:
+                raise
+
+            _log_invoke_exception(context, exc)
+            return None
 
     def graph(self) -> None:
         """
@@ -251,7 +312,7 @@ class BaseAgent(ABC, Generic[OverallStateT, InputStateT, OutputStateT]):
 
         """
         config = RunnableConfig(
-            configurable=cast(dict[str, Any], configurable),
+            configurable=cast(dict[str, Any], cast(object, configurable)),
         )
         res = self.agent.get_state(config)
         return res

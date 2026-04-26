@@ -1,46 +1,60 @@
-from abc import ABC
+import logging
+from enum import Enum
+from typing import Any
+
+from pydantic import BaseModel
 
 
-class AIPackException(Exception, ABC):
-    """
-    AIPack所有异常的基类
-    """
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+class StatusElem(BaseModel):
+    code: int
+    message: str
+    log_level: int = logging.ERROR
+    include_traceback: bool = True
 
 
-# 具体异常
-class IndexNotValidException(AIPackException):
-    """
-    索引无效异常
-    """
-    pass
+class StatusCode(Enum):
+    SUCCESS = StatusElem(code=200, message="Operation successful", log_level=logging.INFO, include_traceback=False)
+
+    INTERNAL_ERROR = StatusElem(code=500, message="Internal server error")
+    BAD_REQUEST = StatusElem(code=400, message="Bad request", log_level=logging.ERROR)
+    FAILURE = StatusElem(code=404, message="Resource not found", log_level=logging.ERROR)
+
+    EMAIL_ALREADY_REGISTERED = StatusElem(code=421, message="Email already registered", log_level=logging.ERROR)
+    EMAIL_NOT_REGISTERED = StatusElem(code=422, message="Email not registered", log_level=logging.ERROR)
+
+    PASSWORD_INCORRECT = StatusElem(code=423, message="Password incorrect", log_level=logging.ERROR)
+    INVALID_FILENAME = StatusElem(code=424, message="Invalid filename", log_level=logging.ERROR)
+    FILE_NOT_FOUND = StatusElem(code=425, message="File not found", log_level=logging.ERROR)
+    ACCESS_DENIED = StatusElem(code=426, message="Access denied", log_level=logging.ERROR)
+    INVALID_SIGNATURE = StatusElem(code=427, message="Invalid signature", log_level=logging.ERROR)
+    INVALID_TOKEN = StatusElem(code=428, message="Invalid token", log_level=logging.ERROR)
+    FILE_SIZE_EXCEEDED = StatusElem(code=429, message="File size exceeded, currently supports below 5GB per file",
+                                    log_level=logging.ERROR)
+
+    HELPER_NOT_FOUND = StatusElem(code=531, message="Helper not found")
+    PARAMS_INVALID = StatusElem(code=532, message="Parameters invalid", log_level=logging.ERROR)
+    CLOUD_SERVICE_FAILED = StatusElem(code=533, message="Cloud service failed", log_level=logging.ERROR)
+    AGENT_NOT_INITIALIZED = StatusElem(code=534, message="Agent not initialized", log_level=logging.ERROR)
+    INDEX_NOT_VALID = StatusElem(code=535, message="Index not valid", log_level=logging.ERROR)
 
 
-class HelperNotFound(AIPackException):
-    """
-    Helper服务Provider未能找到异常，通常是helper_name没有注册
-    """
-    pass
+class AIPackException(Exception):
+    status_code: StatusCode
+    code: int
+    message: str
+    data: Any
+
+    def __init__(self, status_code: StatusCode, message: str | None = None, data: Any = None):
+        self.status_code = status_code
+        self.code = status_code.value.code
+        self.message = message if message is not None else status_code.value.message
+        self.data = data
+        super().__init__(self.message)
 
 
-class ParamsInvalid(AIPackException):
-    """
-    参数无效异常
-    """
-    pass
+def resolve_status_log_level(status_code: StatusCode) -> int:
+    return status_code.value.log_level
 
 
-class CloudServiceFailed(AIPackException):
-    """
-    云服务调用失败异常
-    """
-    pass
-
-
-class AgentNotInitialized(AIPackException):
-    """
-    Agent未初始化异常
-    """
-    pass
+def should_include_traceback(status_code: StatusCode) -> bool:
+    return status_code.value.include_traceback

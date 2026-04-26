@@ -1,6 +1,6 @@
 from utils.local_storage.base_local_storage_helper import BaseLocalStorageHelper, BaseLocalStorageHelperBuilder
 from utils.local_storage.local_storage_helper_v1 import LocalStorageHelperV1Builder
-from utils.misc.exceptions import HelperNotFound
+from utils.misc.exceptions import AIPackException, StatusCode
 
 builders: tuple[BaseLocalStorageHelperBuilder, ...] = (
     LocalStorageHelperV1Builder(),
@@ -25,6 +25,6 @@ class LocalStorageHelperProvider:
 
         """
         if helper_name not in name_builder_dict:
-            raise HelperNotFound(f"未找到名称为{helper_name}的本地存储助手")
+            raise AIPackException(StatusCode.HELPER_NOT_FOUND, message=f"未找到名称为{helper_name}的本地存储助手")
         builder = name_builder_dict[helper_name]
         return builder.create()

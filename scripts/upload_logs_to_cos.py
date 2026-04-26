@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 
-import os
 import datetime
+import os
+import sys
+
 from loguru import logger
+
 from utils.helpers.cos_storage_helper import CosStorageHelper, CosStorageType, TencentCloudRegion
 from utils.utils import settings
+
 
 def main():
     log_root = settings.log_root
@@ -30,33 +34,38 @@ def main():
 
     logger.info(f'Starting log upload script for date: {date_str}')
 
-    cos_helper = CosStorageHelper(region=TencentCloudRegion.AP_BEIJING)
+    try:
+        cos_helper = CosStorageHelper(region=TencentCloudRegion.AP_BEIJING)
 
-    files_to_upload = [runtime_log_path, cleanup_log_path]
+        files_to_upload = [runtime_log_path, cleanup_log_path]
 
-    for file_path in files_to_upload:
-        if os.path.exists(file_path):
-            try:
-                # Get filename for COS key (since LOG type uses filename directly)
-                filename = os.path.basename(file_path)
-                cos_helper.store(
-                    type=CosStorageType.LOG,
-                    userid=None,
-                    ainame=None,
-                    filename=filename,
-                    data_local_path=file_path
-                )
-                logger.info(f'Successfully uploaded {filename} to COS')
+        for file_path in files_to_upload:
+            if os.path.exists(file_path):
+                try:
+                    # Get filename for COS key (since LOG type uses filename directly)
+                    filename = os.path.basename(file_path)
+                    cos_helper.store(
+                        type=CosStorageType.LOG,
+                        userid=None,
+                        ainame=None,
+                        filename=filename,
+                        data_local_path=file_path
+                    )
+                    logger.info(f'Successfully uploaded {filename} to COS')
 
-                # Delete local file
-                os.remove(file_path)
-                logger.info(f'Deleted local file: {file_path}')
-            except Exception as e:
-                logger.error(f'Failed to upload {file_path}: {str(e)}')
-        else:
-            logger.warning(f'File not found: {file_path}')
+                    # Delete local file
+                    os.remove(file_path)
+                    logger.info(f'Deleted local file: {file_path}')
+                except Exception as exc:
+                    logger.error(f'Failed to upload {file_path}: {str(exc)}')
+            else:
+                logger.warning(f'File not found: {file_path}')
 
-    logger.info('Log upload script completed')
+        logger.info('Log upload script completed')
+        return 0
+    except Exception:
+        logger.exception('Fatal error during log upload script')
+        return 2
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

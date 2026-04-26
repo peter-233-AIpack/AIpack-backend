@@ -11,10 +11,11 @@ from utils.asr.base_asr_helper import AsrStatus
 from utils.cos_storage.base_cos_storage_helper import CosStorageType
 from utils.cos_storage.cos_storage_helper_provider import CosStorageHelperProvider
 from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
+from utils.log.setup import LogHelper
 from utils.misc.const import HTTP_METHOD_GET
-from utils.misc.exceptions import ParamsInvalid, CloudServiceFailed
+from utils.misc.exceptions import AIPackException, StatusCode
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 def transcribe(state: ASROverallState, runtime: Runtime[BaseContext]) -> Command:
     """
@@ -33,11 +34,11 @@ def transcribe(state: ASROverallState, runtime: Runtime[BaseContext]) -> Command
     record_cos_id = state.record_cos_id
     db_file = db_helper.get_file_by_id(record_cos_id)
     if not db_file:
-        raise ParamsInvalid(f"COS 中未找到文件: id={record_cos_id}")
+        raise AIPackException(StatusCode.FILE_NOT_FOUND, message=f"COS 中未找到文件: id={record_cos_id}")
     if db_file.user_id != user_id:
-        raise ParamsInvalid(f"用户{user_id} 在COS中没有文件: id={record_cos_id}")
+        raise AIPackException(StatusCode.ACCESS_DENIED, message=f"用户{user_id} 在COS中没有文件: id={record_cos_id}")
     if db_file.is_public != 0:
-        raise ParamsInvalid(f"文件{record_cos_id}的输入需要来自于 COS Private")
+        raise AIPackException(StatusCode.PARAMS_INVALID, message=f"文件{record_cos_id}的输入需要来自于 COS Private")
     record_presigned_url = cos_helper.get_presigned_url(
         CosStorageType.PRIVATE,
         user_id, ai_name, db_file.file_path, URL_EXPIRE_SEC, HTTP_METHOD_GET,
@@ -55,8 +56,7 @@ def transcribe(state: ASROverallState, runtime: Runtime[BaseContext]) -> Command
         if result.status == AsrStatus.SUCCESS:
             break
         elif result.status == AsrStatus.FAILED:
-            exec = CloudServiceFailed(f"语音识别任务{taskid}失败")
-            logger.error(f"语音识别任务{taskid}失败", extra=runtime.context.model_dump(), exc_info=exec)
+            exec = AIPackException(StatusCode.CLOUD_SERVICE_FAILED, message=f"语音识别任务{taskid}失败")
             raise exec
         else:
             time.sleep(POLLING_QUERY_INTERVAL_SEC)

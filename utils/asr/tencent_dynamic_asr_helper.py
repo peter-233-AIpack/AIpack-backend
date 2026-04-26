@@ -7,7 +7,7 @@ from tencentcloud.common.credential import Credential
 
 from utils.asr.base_asr_helper import BaseAsrHelper, BaseAsrHelperBuilder, AsrResult, AsrStatus
 from utils.misc.const import MB
-from utils.misc.exceptions import ParamsInvalid
+from utils.misc.exceptions import AIPackException, StatusCode
 
 
 class TencentDynamicAsrHelper(BaseAsrHelper):
@@ -42,7 +42,7 @@ class TencentDynamicAsrHelper(BaseAsrHelper):
         if data is not ...:
             # 需要小于等于5MB
             if len(data) > 5 * MB:
-                raise ParamsInvalid("data 大小不能超过5MB")
+                raise AIPackException(StatusCode.PARAMS_INVALID, message="data 大小不能超过5MB")
             b64_data = base64.b64encode(data).decode('utf8')
             req.SourceType = 1
             req.Data = b64_data
@@ -50,7 +50,7 @@ class TencentDynamicAsrHelper(BaseAsrHelper):
             req.SourceType = 0
             req.Url = data_url
         else:
-            raise ParamsInvalid("至少要提供data和data_url中的一个")
+            raise AIPackException(StatusCode.PARAMS_INVALID, message="至少要提供data和data_url中的一个")
 
         resp = self.client.CreateRecTask(req)
         taskid = resp.Data.TaskId

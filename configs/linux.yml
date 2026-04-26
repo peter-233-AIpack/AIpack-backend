@@ -2,7 +2,7 @@ aipack_conf_name: ${AIPACK_CONF_NAME}
 welcome_message: "linux server running successfully!"
 invite_code: ${INVITE_CODE}
 tmp_root: /home/ubuntu/documents/aipack-workspace/temp
-log_root: /home/ubuntu/documents/aipack-workspace/logs
+log_root: ""
 user_root: /home/ubuntu/documents/aipack-workspace/users
 resource_root: resources
 openrouter_api_key: ${OPENROUTER_SECRET_KEY}

@@ -8,18 +8,19 @@ from ai.agents.base_agent import BaseContext
 from ai.agents.paper_translate_agent.const import ARCHIVE_MARKDOWN_ZIP_FORMAT, URL_EXPIRE_SEC, COS_STORAGE_HELPER_TYPE, \
     DB_STORAGE_HELPER_TYPE, LOCAL_STORAGE_HELPER_TYPE, PDF_CONVERTER_TYPE, POLLING_QUERY_INTERVAL_SEC
 from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTranslateOverallState
+from utils.log.setup import LogHelper
 from utils.cos_storage.base_cos_storage_helper import CosStorageType
 from utils.cos_storage.cos_storage_helper_provider import CosStorageHelperProvider
 from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
 from utils.local_storage.base_local_storage_helper import LocalStorageType
 from utils.local_storage.local_storage_helper_provider import LocalStorageHelperProvider
 from utils.misc.const import HTTP_METHOD_GET
-from utils.misc.exceptions import CloudServiceFailed
+from utils.misc.exceptions import AIPackException, StatusCode
 from utils.misc.msic import get_uuid
 from utils.pdf_converter.base_pdf_converter import PDFConvertStatus
 from utils.pdf_converter.pdf_converter_provider import PdfConverterProvider
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 
 def bytes_to_base64(pdf_bytes: bytes) -> str:
@@ -68,9 +69,9 @@ def pdf2markdown(state: PaperTranslateOverallState, runtime: Runtime[BaseContext
     user_id = runtime.context.user_id
     ai_name = runtime.context.ai_name
     request_id = runtime.context.request_id
-    pdf_cos_id = state.get("pdf_cos_id")
+    pdf_cos_id = state.pdf_cos_id
     if not pdf_cos_id:
-        raise ValueError("pdf_cos_id is required")
+        raise AIPackException(StatusCode.PARAMS_INVALID, message="pdf_cos_id is required")
 
     cos_helper = CosStorageHelperProvider.get_helper(COS_STORAGE_HELPER_TYPE)
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
@@ -85,11 +86,11 @@ def pdf2markdown(state: PaperTranslateOverallState, runtime: Runtime[BaseContext
     logger.info(f"开始生成PDF presigned URL", extra=runtime.context.model_dump())
     db_file = db_helper.get_file_by_id(pdf_cos_id)
     if not db_file:
-        raise FileNotFoundError(f"COS 中未找到文件: id={pdf_cos_id}")
+        raise AIPackException(StatusCode.FILE_NOT_FOUND, message=f"COS 中未找到文件: id={pdf_cos_id}")
     if db_file.user_id != user_id:
-        raise PermissionError(f"用户{user_id} 在COS中没有文件: id={pdf_cos_id}")
+        raise AIPackException(StatusCode.ACCESS_DENIED, message=f"用户{user_id} 在COS中没有文件: id={pdf_cos_id}")
     if db_file.is_public != 0:
-        raise PermissionError(f"文件{pdf_cos_id}的输入需要来自于 COS Private")
+        raise AIPackException(StatusCode.PARAMS_INVALID, message=f"文件{pdf_cos_id}的输入需要来自于 COS Private")
     pdf_presigned_url = cos_helper.get_presigned_url(
         CosStorageType.PRIVATE, user_id, ai_name, db_file.file_path, URL_EXPIRE_SEC, HTTP_METHOD_GET,
     )
@@ -108,8 +109,7 @@ def pdf2markdown(state: PaperTranslateOverallState, runtime: Runtime[BaseContext
             logger.info(f"成功获取文档解析任务结果, taskid={taskid}", extra=runtime.context.model_dump())
             break
         elif result.status == PDFConvertStatus.FAILED:
-            err = CloudServiceFailed(f"taskid={taskid} 文档解析任务失败")
-            logger.error(f"获取文档解析任务结果失败, taskid={taskid}", extra=runtime.context.model_dump(), exc_info=err)
+            err = AIPackException(StatusCode.CLOUD_SERVICE_FAILED, message=f"taskid={taskid} 文档解析任务失败")
             raise err
         else:
             time.sleep(POLLING_QUERY_INTERVAL_SEC)

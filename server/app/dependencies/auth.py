@@ -2,9 +2,9 @@ from fastapi import Header
 from fastapi.params import Cookie
 from jose import jwt, JWTError
 
-from server.app.models.response import AIPackException, StatusCode
+from utils.misc.exceptions import AIPackException, StatusCode
 from server.app.models.user import User, TokenData
-from server.app.core.config import settings
+from utils.misc.settings import settings
 
 
 def get_current_user(
@@ -23,10 +23,9 @@ def get_current_user(
             raise credentials_exception
 
         token2 = token.replace("Bearer ", "")
-        payload = jwt.decode(token2, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
+        payload = jwt.decode(token2, settings.secrets.jwt_secret_key)
         token_data = TokenData(**payload)
-    except JWTError as e:
-        print(e)
+    except JWTError:
         raise credentials_exception
 
     server_user = token_data.user

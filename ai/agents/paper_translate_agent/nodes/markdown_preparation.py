@@ -13,11 +13,12 @@ from utils.cos_storage.base_cos_storage_helper import CosStorageType
 from utils.cos_storage.cos_storage_helper_provider import CosStorageHelperProvider
 from utils.db_storage.base_db_storage_helper import Bool
 from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
+from utils.log.setup import LogHelper
 from utils.local_storage.base_local_storage_helper import LocalStorageType
 from utils.local_storage.local_storage_helper_provider import LocalStorageHelperProvider
 from utils.misc.msic import get_uuid, parse_filepath
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 
 def unzip_zip(zip_path: str, extract_to: str):

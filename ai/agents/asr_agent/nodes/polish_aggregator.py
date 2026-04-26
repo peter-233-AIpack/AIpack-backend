@@ -1,12 +1,11 @@
 import logging
-
 from langgraph.runtime import Runtime
 from langgraph.types import Command
-
 from ai.agents.asr_agent.state.asr_state import ASROverallState
 from ai.agents.base_agent import BaseContext
+from utils.log.setup import LogHelper
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 
 def polish_aggregator(state: ASROverallState, runtime: Runtime[BaseContext]) -> Command:

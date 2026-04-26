@@ -3,7 +3,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from utils.checkpoint_saver.base_cs_builder import BaseCheckpointSaverBuilder
 from utils.checkpoint_saver.mysql_cs_builder import MysqlCheckpointSaverBuilder
 from utils.checkpoint_saver.sqlite_cs_builder import SqliteCheckpointSaverBuilder
-from utils.misc.exceptions import HelperNotFound
+from utils.misc.exceptions import AIPackException, StatusCode
 
 cs_builders: tuple[BaseCheckpointSaverBuilder, ...] = (
     SqliteCheckpointSaverBuilder(),
@@ -32,4 +32,5 @@ class CheckpointSaverProvider:
             builder = name_builder_dict[group_name]
             return builder.create()
         else:
-            raise HelperNotFound(f"Checkpoint saver for group {group_name} not found.")
+            raise AIPackException(StatusCode.HELPER_NOT_FOUND,
+                                  message=f"Checkpoint saver for group {group_name} not found.")

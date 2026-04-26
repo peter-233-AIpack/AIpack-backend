@@ -6,8 +6,9 @@ from langgraph.types import Command
 from ai.agents.asr_agent.const import MAX_SEGMENT_LENGTH
 from ai.agents.asr_agent.state.asr_state import ASROverallState, Segment
 from ai.agents.base_agent import BaseContext
+from utils.log.setup import LogHelper
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 def clean_and_split(state: ASROverallState, runtime: Runtime[BaseContext]) -> Command:
     """

@@ -20,7 +20,7 @@ from server.app.dependencies.auth import get_current_user
 from server.app.models.user import User
 from server.app.models.file import FileResponse, ArchiveResponse, ResultResponse, RequestResponse, \
     DownloadInfo, UploadPermission, InterviewAnalysisAgentRequest, PaperTranslateAgentRequest, RequestInfo
-from server.app.models.response import ResponseVo, AIPackException, StatusCode
+from server.app.models.response import ResponseVo
 import datetime
 from fastapi import BackgroundTasks
 
@@ -31,8 +31,10 @@ from utils.cos_storage.cos_storage_helper_provider import CosStorageHelperProvid
 from utils.credential.credential_helper_provider import CredentialHelperProvider
 from utils.db_storage.base_db_storage_helper import Bool, UploadStatus
 from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
+from utils.log.setup import LogHelper
 from utils.local_storage.local_storage_helper_provider import LocalStorageHelperProvider
 from utils.misc.const import GB, EMPTY_STR, MINUTE_SEC, HTTP_METHOD_GET
+from utils.misc.exceptions import AIPackException, StatusCode
 from utils.misc.msic import parse_filepath, get_uuid
 from utils.misc.settings import settings
 
@@ -43,7 +45,7 @@ downloads_router = APIRouter()
 callback_router = APIRouter()
 
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 @files_router.get("/upload/permission", response_model=ResponseVo[UploadPermission])
 def get_upload_permission(
@@ -234,14 +236,14 @@ def delete_public(file_id: int, current_user: User = Depends(get_current_user)):
 @files_router.get("/private", response_model=ResponseVo[List[FileResponse]])
 def list_private(current_user: User = Depends(get_current_user)):
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-    files = db_helper.get_files(user_id=current_user.user_id, is_public=Bool.FALSE, is_deleted=Bool.FALSE)
+    files = db_helper.get_files(user_id=current_user.user_id, is_public=Bool.FALSE, is_deleted=Bool.FALSE, created_at_desc=True)
     return ResponseVo.silent_success(data=files)
 
 
 @files_router.get("/public", response_model=ResponseVo[List[FileResponse]])
 def list_public(current_user: User = Depends(get_current_user)):
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-    files = db_helper.get_files(user_id=current_user.user_id, is_public=Bool.FALSE, is_deleted=Bool.FALSE)
+    files = db_helper.get_files(user_id=current_user.user_id, is_public=Bool.TRUE, is_deleted=Bool.FALSE, created_at_desc=True)
     return ResponseVo.silent_success(data=files)
 
 
@@ -272,7 +274,7 @@ def run_interview_analysis(
     config = RunnableConfig()
 
     def start_task():
-        agent.invoke(agent_state, agent_context, config, configurable)
+        agent.invoke(agent_state, agent_context, config, configurable, raise_exceptions=False)
 
     background_tasks.add_task(start_task)
 
@@ -306,7 +308,7 @@ def run_paper_translate(
     )
 
     def start_task():
-        agent.invoke(agent_state, agent_context, config, configurable)
+        agent.invoke(agent_state, agent_context, config, configurable, raise_exceptions=False)
 
     background_tasks.add_task(start_task)
 
@@ -316,21 +318,21 @@ def run_paper_translate(
 @agents_router.get("/archives", response_model=ResponseVo[List[ArchiveResponse]])
 def list_archives(request_id: str, current_user: User = Depends(get_current_user)):
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-    archives = db_helper.get_archives(user_id=current_user.user_id, request_id=request_id)
+    archives = db_helper.get_archives(user_id=current_user.user_id, request_id=request_id, created_at_desc=True)
     return ResponseVo.silent_success(archives)
 
 
 @agents_router.get("/results", response_model=ResponseVo[List[ResultResponse]])
 def list_results(request_id: str, current_user: User = Depends(get_current_user)):
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-    results = db_helper.get_results(user_id=current_user.user_id, request_id=request_id)
+    results = db_helper.get_results(user_id=current_user.user_id, request_id=request_id, created_at_desc=True)
     return ResponseVo.silent_success(results)
 
 
 @requests_router.get("/", response_model=ResponseVo[List[RequestResponse]])
 def list_requests(current_user: User = Depends(get_current_user)):
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-    requests = db_helper.get_requests(user_id=current_user.user_id)
+    requests = db_helper.get_requests(user_id=current_user.user_id, is_root=Bool.TRUE, is_deleted=Bool.FALSE, created_at_desc=True)
     return ResponseVo.silent_success(requests)
 
 

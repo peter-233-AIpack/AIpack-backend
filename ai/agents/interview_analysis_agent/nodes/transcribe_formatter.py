@@ -8,10 +8,11 @@ from ai.agents.base_agent import BaseContext
 from ai.agents.interview_analysis_agent.const import TRANSCRIBE_FORMATTER_LLM_GROUP, TRANSCRIBE_FORMATTER_PROMPT
 from ai.agents.interview_analysis_agent.states.interview_analysis_state import InterviewSentence, \
     InterviewAnalysisOverallState
+from utils.log.setup import LogHelper
 from utils.llm.llm_provider import LLMProvider
 from utils.misc.msic import load_prompt
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 class OutputFormat(BaseModel):
     """

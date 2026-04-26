@@ -1,12 +1,11 @@
 import logging
-
 from langgraph.runtime import Runtime
 from langgraph.types import Command
-
 from ai.agents.base_agent import BaseContext
 from ai.agents.interview_analysis_agent.states.interview_analysis_state import InterviewAnalysisOverallState
+from utils.log.setup import LogHelper
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 
 def document_aggregator(state: InterviewAnalysisOverallState, runtime: Runtime[BaseContext]) -> Command:

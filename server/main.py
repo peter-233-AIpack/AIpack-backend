@@ -1,31 +1,67 @@
 import json
+import logging
+from typing import Any
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
 
 from starlette.responses import JSONResponse
 
-from server.app.models.response import StatusCode, ResponseVo, AIPackException
+from server.app.models.response import ResponseVo
 from server.app.routers.docs import docs_router
-
-from utils.log.setup import setup_tracer, setup_logger
+from utils.log.setup import LogHelper
+from utils.misc.exceptions import (
+    AIPackException,
+    StatusCode,
+    resolve_status_log_level,
+    should_include_traceback,
+)
 from utils.misc.settings import settings
 
+logger = LogHelper.get_logger(__name__)
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup
-    yield
-    # Shutdown
+
+def _build_request_log_fields(request: Request, exc: Exception | None = None, **extra_fields: Any) -> dict[str, Any]:
+    fields = {
+        "request_method": request.method,
+        "request_path": request.url.path,
+        "path_params": request.path_params,
+        "client_host": request.client.host if request.client else None,
+        "request_id": getattr(request.state, "request_id", None) or request.headers.get("X-Request-ID"),
+        "user_id": getattr(request.state, "user_id", None),
+    }
+    if exc is not None:
+        fields["exception_type"] = type(exc).__name__
+
+    fields.update(extra_fields)
+    return jsonable_encoder(fields)
+
+
+def _log_request_exception(
+        request: Request,
+        exc: Exception,
+        level: int,
+        message: str,
+        include_traceback: bool = True,
+        **extra_fields: Any,
+) -> None:
+    logger.log(
+        level,
+        message,
+        extra=_build_request_log_fields(request, exc, **extra_fields),
+        exc_info=(type(exc), exc, exc.__traceback__) if include_traceback else None,
+    )
+
+
+def _handled_json_response(response_vo: ResponseVo[Any]) -> JSONResponse:
+    return JSONResponse(status_code=200, content=jsonable_encoder(response_vo))
 
 
 app = FastAPI(
     title="AIPack API",
-    lifespan=lifespan,
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -40,57 +76,34 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Error handling
-from fastapi import Request, HTTPException
-
-
 @app.exception_handler(AIPackException)
 async def ai_pack_exception_handler(request: Request, exc: AIPackException):
-    response_vo = ResponseVo.build(
-        status_code=exc.status_code,
-        rtype="none",
-        data=exc.status_code.value.message
+    _log_request_exception(
+        request,
+        exc,
+        level=resolve_status_log_level(exc.status_code),
+        message="Handled business exception",
+        include_traceback=should_include_traceback(exc.status_code),
+        status_code=exc.code,
+        error_code=exc.status_code.name,
+        error_message=exc.message,
+        error_data=exc.data,
     )
-    return JSONResponse(
-        status_code=exc.status_code.value.code,
-        content=jsonable_encoder(response_vo)
-    )
-
-
-@app.exception_handler(RequestValidationError)
-async def request_validation_exception_handler(request: Request, exc: RequestValidationError):
-    response_vo = ResponseVo.build(
-        status_code=StatusCode.BAD_REQUEST,
-        rtype="none",
-        message="request input structure not valid",
-        data=exc.errors()
-    )
-    return JSONResponse(
-        status_code=StatusCode.BAD_REQUEST.value.code,
-        content=jsonable_encoder(response_vo)
-    )
-
-
-@app.exception_handler(HTTPException)
-async def http_exception_handler(request: Request, exc: HTTPException):
-    response_vo = ResponseVo.silent_failed(
-        data=exc.detail
-    )
-    return JSONResponse(
-        status_code=exc.status_code,
-        content=jsonable_encoder(response_vo)
-    )
-
+    return _handled_json_response(ResponseVo.from_exception(exc))
 
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception):
-    response_vo = ResponseVo.build(
-        status_code=StatusCode.INTERNAL_ERROR,
-        rtype="none",
-        data=str(exc)
-    )
-    return JSONResponse(
+    _log_request_exception(
+        request,
+        exc,
+        level=logging.ERROR,
+        message="Handled unexpected server exception",
+        include_traceback=True,
         status_code=StatusCode.INTERNAL_ERROR.value.code,
+    )
+    response_vo = ResponseVo.build(status_code=StatusCode.INTERNAL_ERROR, rtype="none")
+    return JSONResponse(
+        status_code=500,
         content=jsonable_encoder(response_vo)
     )
 
@@ -114,9 +127,6 @@ def root():
 
 
 if __name__ == "__main__":
-    setup_tracer()
-    setup_logger()
-
     with open("openapi.json", "w") as fp:
         api_dict = app.openapi()
         json.dump(api_dict, fp)

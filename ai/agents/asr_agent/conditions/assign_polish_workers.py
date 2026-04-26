@@ -5,8 +5,9 @@ from langgraph.types import Send
 from ai.agents.asr_agent.const import POLISHER
 from ai.agents.asr_agent.state.asr_state import ASROverallState, PolishWorkerState
 from ai.agents.base_agent import BaseContext
+from utils.log.setup import LogHelper
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 
 def assign_polish_workers(state: ASROverallState, runtime: Runtime[BaseContext]) -> list[Send]:

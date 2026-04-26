@@ -6,7 +6,7 @@ from tencentcloud.lkeap.v20240522 import models
 from tencentcloud.lkeap.v20240522.lkeap_client import LkeapClient
 
 from utils.misc.const import MB
-from utils.misc.exceptions import ParamsInvalid
+from utils.misc.exceptions import AIPackException, StatusCode
 from utils.misc.settings import settings
 from utils.pdf_converter.base_pdf_converter import BasePdfConverterBuilder, BasePdfConverter, PDFConvertResult, \
     PDFConvertStatus
@@ -43,7 +43,7 @@ class TencentPdfConverter(BasePdfConverter):
             b64_data = base64.b64encode(data).decode("utf8")
             # base64后的数据不得超过8M
             if len(b64_data) > 8 * MB:
-                raise ParamsInvalid("base64后的数据不得超过8M")
+                raise AIPackException(StatusCode.PARAMS_INVALID, message="base64后的数据不得超过8M")
             req.FileBase64 = b64_data
 
         resp = self.client.CreateReconstructDocumentFlow(req)

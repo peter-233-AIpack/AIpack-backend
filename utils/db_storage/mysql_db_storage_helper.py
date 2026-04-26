@@ -7,7 +7,7 @@ from utils.db_storage.base_db_storage_helper import BaseDbStorageHelper, Gender,
 from contextlib import contextmanager
 from sqlalchemy import URL, create_engine, Column, BigInteger, String, DateTime, insert, select, update, Text
 from sqlalchemy.orm import sessionmaker, declarative_base
-from utils.misc.exceptions import IndexNotValidException
+from utils.misc.exceptions import AIPackException, StatusCode
 from utils.misc.settings import settings
 
 
@@ -377,7 +377,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
         valid_index = get_valid_index(indices_required_field, indices_actual_params)
         if valid_index is None:
             errmsg = get_invalid_index_msg(indices_required_field, indices_actual_params)
-            raise IndexNotValidException(errmsg)
+            raise AIPackException(StatusCode.INDEX_NOT_VALID, message=errmsg)
 
         # 执行查询
         with get_session() as session:
@@ -395,7 +395,11 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                 elif field == 'created_at_desc' and created_at_desc is not ...:
                     stmt = stmt.order_by(Files.created_at.desc())
                 else:
-                    raise IndexNotValidException(f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
+                    if field in valid_index:
+                        continue
+                    else:
+                        raise AIPackException(StatusCode.INDEX_NOT_VALID,
+                                              message=f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
             stmt = stmt.offset(skip).limit(limit)
             result = to_do_list(FilesDo, list(session.execute(stmt).scalars().all()))
             session.commit()
@@ -454,7 +458,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
         valid_index = get_valid_index(indices=indices_required_field, kwargs=indices_actual_params)
         if valid_index is None:
             err_msg = get_invalid_index_msg(indices=indices_required_field, kwargs=indices_actual_params)
-            raise IndexNotValidException(err_msg)
+            raise AIPackException(StatusCode.INDEX_NOT_VALID, message=err_msg)
 
         with get_session() as session:
             stmt = select(Archives)
@@ -472,7 +476,11 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                         Archives.created_at.desc() if created_at_desc else Archives.created_at.asc()
                     )
                 else:
-                    raise IndexNotValidException(f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
+                    if field in valid_index:
+                        continue
+                    else:
+                        raise AIPackException(StatusCode.INDEX_NOT_VALID,
+                                              message=f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
             stmt = stmt.offset(skip).limit(limit)
             result = to_do_list(ArchivesDo, list(session.execute(stmt).scalars().all()))
             session.commit()
@@ -534,7 +542,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
         valid_index = get_valid_index(indices=indices_required_field, kwargs=indices_actual_params)
         if valid_index is None:
             err_msg = get_invalid_index_msg(indices=indices_required_field, kwargs=indices_actual_params)
-            raise IndexNotValidException(err_msg)
+            raise AIPackException(StatusCode.INDEX_NOT_VALID, message=err_msg)
 
         with get_session() as session:
             stmt = select(Results)
@@ -552,7 +560,11 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                         Results.created_at.desc() if created_at_desc else Results.created_at.asc()
                     )
                 else:
-                    raise IndexNotValidException(f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
+                    if field in valid_index:
+                        continue
+                    else:
+                        raise AIPackException(StatusCode.INDEX_NOT_VALID,
+                                              message=f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
             stmt = stmt.offset(skip).limit(limit)
             result = to_do_list(ResultsDo, list(session.execute(stmt).scalars().all()))
             session.commit()
@@ -613,7 +625,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
         indices_required_field = (
             ('user_id', 'is_root', 'begin_ai_name', 'is_deleted', 'created_at_desc'),
             ('user_id', 'request_id', 'created_at_desc'),
-            ('user_id', 'is_deleted', 'created_at_desc'),
+            ('user_id', 'is_root', 'is_deleted', 'created_at_desc'),
             ('user_id', 'root', 'is_deleted', 'created_at_desc'),
         )
         indices_actual_params = {
@@ -630,7 +642,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
         valid_index = get_valid_index(indices=indices_required_field, kwargs=indices_actual_params)
         if valid_index is None:
             err_msg = get_invalid_index_msg(indices=indices_required_field, kwargs=indices_actual_params)
-            raise IndexNotValidException(err_msg)
+            raise AIPackException(StatusCode.INDEX_NOT_VALID, message=err_msg)
 
         with get_session() as session:
             stmt = select(Requests)
@@ -656,7 +668,11 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                         Requests.created_at.desc() if created_at_desc else Requests.created_at.asc()
                     )
                 else:
-                    raise IndexNotValidException(f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
+                    if field in valid_index:
+                        continue
+                    else:
+                        raise AIPackException(StatusCode.INDEX_NOT_VALID,
+                                              message=f"未知的合法索引列: {field}。可能是由于列名所需的参数名称拼写错误。")
             stmt = stmt.offset(skip).limit(limit)
             result = to_do_list(RequestsDo, list(session.execute(stmt).scalars().all()))
             session.commit()

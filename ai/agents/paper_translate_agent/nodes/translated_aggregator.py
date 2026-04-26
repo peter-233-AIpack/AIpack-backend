@@ -1,11 +1,11 @@
 import logging
-
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 from ai.agents.base_agent import BaseContext
 from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTranslateOverallState
+from utils.log.setup import LogHelper
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 def translated_aggregator(state: PaperTranslateOverallState, runtime: Runtime[BaseContext]) -> Command:
     """

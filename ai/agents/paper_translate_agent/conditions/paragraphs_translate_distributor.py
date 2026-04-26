@@ -8,8 +8,9 @@ from ai.agents.base_agent import BaseContext
 from ai.agents.paper_translate_agent.const import TRANSLATOR
 from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTranslateOverallState, Paragraph, \
     ParagraphWorkerState
+from utils.log.setup import LogHelper
 
-logger = logging.getLogger(__name__)
+logger = LogHelper.get_logger(__name__)
 
 
 def paragraphs_translate_distributor(state: PaperTranslateOverallState, runtime: Runtime[BaseContext]) -> List[Send]:

@@ -4,7 +4,8 @@ from fastapi import APIRouter
 
 from server.app.core.security import create_access_token, get_password_hash, verify_password
 from server.app.models.user import UserCreate, UserLogin, User, Token, TokenData
-from server.app.models.response import ResponseVo, StatusCode, AIPackException
+from server.app.models.response import ResponseVo
+from utils.misc.exceptions import AIPackException, StatusCode
 from server.const import DB_STORAGE_HELPER_TYPE
 from utils.db_storage.base_db_storage_helper import Gender
 from utils.db_storage.db_storage_helper_provider import DbStorageHelperProvider
