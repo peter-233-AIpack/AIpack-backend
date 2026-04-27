@@ -19,17 +19,17 @@ class StatusCode(Enum):
     BAD_REQUEST = StatusElem(code=400, message="Bad request", log_level=logging.ERROR)
     FAILURE = StatusElem(code=404, message="Resource not found", log_level=logging.ERROR)
 
-    EMAIL_ALREADY_REGISTERED = StatusElem(code=421, message="Email already registered", log_level=logging.ERROR)
-    EMAIL_NOT_REGISTERED = StatusElem(code=422, message="Email not registered", log_level=logging.ERROR)
+    EMAIL_ALREADY_REGISTERED = StatusElem(code=421, message="Email already registered", log_level=logging.INFO, include_traceback=False)
+    EMAIL_NOT_REGISTERED = StatusElem(code=422, message="Email not registered", log_level=logging.INFO, include_traceback=False)
 
-    PASSWORD_INCORRECT = StatusElem(code=423, message="Password incorrect", log_level=logging.ERROR)
-    INVALID_FILENAME = StatusElem(code=424, message="Invalid filename", log_level=logging.ERROR)
-    FILE_NOT_FOUND = StatusElem(code=425, message="File not found", log_level=logging.ERROR)
-    ACCESS_DENIED = StatusElem(code=426, message="Access denied", log_level=logging.ERROR)
-    INVALID_SIGNATURE = StatusElem(code=427, message="Invalid signature", log_level=logging.ERROR)
-    INVALID_TOKEN = StatusElem(code=428, message="Invalid token", log_level=logging.ERROR)
+    PASSWORD_INCORRECT = StatusElem(code=423, message="Password incorrect", log_level=logging.INFO, include_traceback=False)
+    INVALID_FILENAME = StatusElem(code=424, message="Invalid filename", log_level=logging.INFO, include_traceback=False)
+    FILE_NOT_FOUND = StatusElem(code=425, message="File not found", log_level=logging.INFO, include_traceback=False)
+    ACCESS_DENIED = StatusElem(code=426, message="Access denied", log_level=logging.INFO, include_traceback=False)
+    INVALID_SIGNATURE = StatusElem(code=427, message="Invalid signature", log_level=logging.INFO, include_traceback=False)
+    INVALID_TOKEN = StatusElem(code=428, message="Invalid token", log_level=logging.INFO, include_traceback=False)
     FILE_SIZE_EXCEEDED = StatusElem(code=429, message="File size exceeded, currently supports below 5GB per file",
-                                    log_level=logging.ERROR)
+                                    log_level=logging.INFO, include_traceback=False)
 
     HELPER_NOT_FOUND = StatusElem(code=531, message="Helper not found")
     PARAMS_INVALID = StatusElem(code=532, message="Parameters invalid", log_level=logging.ERROR)
