@@ -269,6 +269,7 @@ class TestModeDbStorageHelper(BaseDbStorageHelper):
             begin_ainame=begin_ai_name,
             created_at=self._now(),
             completed_at=None,
+            errors=None,
             is_deleted=Bool.FALSE,
             is_root=is_root,
             parent=parent,
@@ -317,7 +318,7 @@ class TestModeDbStorageHelper(BaseDbStorageHelper):
         return items[skip: skip + limit]
 
     @override
-    def update_request_status_and_completed_at(self, db_id: int, status: int) -> RequestsDo:
+    def update_request_status_and_completed_at(self, db_id: int, status: int, errors: str | None = None) -> RequestsDo:
         req = self._requests.get(db_id)
         if req is None:
             return None
@@ -326,10 +327,16 @@ class TestModeDbStorageHelper(BaseDbStorageHelper):
         if status in (RequestStatus.COMPLETED, RequestStatus.FAILED, RequestStatus.CANCELLED):
             completed_at = self._now()
 
-        self._requests[db_id] = req.model_copy(update={
+        update_dict = {
             "status": status,
             "completed_at": completed_at,
-        })
+        }
+        if errors is not None:
+            update_dict["errors"] = errors
+        elif status == RequestStatus.COMPLETED:
+            update_dict["errors"] = None
+
+        self._requests[db_id] = req.model_copy(update=update_dict)
         return self._requests[db_id]
 
     # Upload Table
@@ -387,4 +394,3 @@ class TestModeDbStorageHelperBuilder(BaseDbStorageHelperBuilder):
     @override
     def create(self, **kwargs) -> BaseDbStorageHelper:
         return helper
-

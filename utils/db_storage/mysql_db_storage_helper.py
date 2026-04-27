@@ -3,7 +3,8 @@ from typing import override, cast, Any
 from pydantic import BaseModel
 from sqlalchemy.dialects.mysql import TINYINT
 from utils.db_storage.base_db_storage_helper import BaseDbStorageHelper, Gender, Role, Bool, UploadStatus, \
-    BaseDbStorageHelperBuilder, UserDo, FilesDo, ArchivesDo, ResultsDo, RequestsDo, UploadsDo, to_do, to_do_list
+    BaseDbStorageHelperBuilder, UserDo, FilesDo, ArchivesDo, ResultsDo, RequestsDo, UploadsDo, to_do, to_do_list, \
+    RequestStatus
 from contextlib import contextmanager
 from sqlalchemy import URL, create_engine, Column, BigInteger, String, DateTime, insert, select, update, Text
 from sqlalchemy.orm import sessionmaker, declarative_base
@@ -204,6 +205,7 @@ class Requests(Base):
     begin_ainame = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=dt.datetime.now(dt.UTC))
     completed_at = Column(DateTime, nullable=True)
+    errors = Column(String(2000), nullable=True)
     is_deleted = Column(TINYINT, nullable=False, default=Bool.FALSE)
     is_root = Column(TINYINT, nullable=False, default=Bool.FALSE)
     parent = Column(String(255), nullable=True)
@@ -586,6 +588,7 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
                 begin_ainame=begin_ai_name,
                 created_at=now,
                 completed_at=None,
+                errors=None,
                 is_deleted=Bool.FALSE,
                 is_root=is_root,
                 root=root,
@@ -679,13 +682,23 @@ class MySqlDbStorageHelper(BaseDbStorageHelper):
         return result
 
     @override
-    def update_request_status_and_completed_at(self, db_id: int, status: int) -> RequestsDo:
+    def update_request_status_and_completed_at(self, db_id: int, status: int, errors: str | None = None) -> RequestsDo:
+        values: dict[str, Any] = {
+            'status': status,
+        }
+
+        # 仅终态才写 completed_at，避免 RUNNING 时被错误写入完成时间
+        if status in (RequestStatus.COMPLETED, RequestStatus.FAILED, RequestStatus.CANCELLED):
+            values['completed_at'] = dt.datetime.now(dt.UTC)
+
+        # 显式传入 errors 才更新；成功时清空，避免重试成功后残留旧错误
+        if errors is not None:
+            values['errors'] = errors
+        elif status == RequestStatus.COMPLETED:
+            values['errors'] = None
+
         with get_session() as session:
-            now = dt.datetime.now()
-            stmt = update(Requests).where(Requests.id == db_id).values(
-                status=status,
-                completed_at=now,
-            ).returning(Requests)
+            stmt = update(Requests).where(Requests.id == db_id).values(**values).returning(Requests)
             result = to_do(RequestsDo, session.execute(stmt).scalar_one_or_none())
             session.commit()
             return result

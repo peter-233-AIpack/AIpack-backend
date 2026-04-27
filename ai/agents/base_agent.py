@@ -1,4 +1,5 @@
 import logging
+import traceback
 from abc import ABC, abstractmethod
 from typing import Annotated, Generic, TypedDict, cast, Any, Literal
 
@@ -34,8 +35,21 @@ logger = LogHelper.get_logger(__name__)
 tracer = trace.get_tracer(__name__)
 
 
-def _resolve_background_exception_log_level(exc: AIPackException) -> int:
-    return resolve_status_log_level(exc.status_code)
+def _truncate_errors(s: str, max_len: int = 2000) -> str:
+    return s if len(s) <= max_len else s[:max_len]
+
+
+def _build_request_errors(exc: Exception) -> str:
+    if isinstance(exc, AIPackException):
+        base = f"{exc.code} {exc.status_code.name}: {exc.message}"
+        if should_include_traceback(exc.status_code):
+            tb = ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+            return _truncate_errors(base + "\n" + tb)
+        return _truncate_errors(base)
+
+    base = f"{type(exc).__name__}: {str(exc)}"
+    tb = ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    return _truncate_errors(base + "\n" + tb)
 
 
 def _build_background_log_extra(
@@ -60,7 +74,7 @@ def _build_background_log_extra(
 
 def _log_invoke_exception(context: "BaseContext", exc: Exception) -> None:
     if isinstance(exc, AIPackException):
-        log_level = _resolve_background_exception_log_level(exc)
+        log_level = resolve_status_log_level(exc.status_code)
         logger.log(
             log_level,
             "Background agent task failed",
@@ -248,8 +262,12 @@ class BaseAgent(ABC, Generic[OverallStateT, InputStateT, OutputStateT]):
                         local_helper.delete(LocalStorageType.TMP, tmp_filename)
                     logger.info(f"output_dict: {output_dict}")
                     db_helper.update_request_status_and_completed_at(req.id, RequestStatus.COMPLETED)
-                except Exception:
-                    db_helper.update_request_status_and_completed_at(req.id, RequestStatus.FAILED)
+                except Exception as exc:
+                    db_helper.update_request_status_and_completed_at(
+                        req.id,
+                        RequestStatus.FAILED,
+                        errors=_build_request_errors(exc),
+                    )
                     raise
 
                 return output_state, context, config, configurable

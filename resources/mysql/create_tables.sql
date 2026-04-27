@@ -88,6 +88,7 @@ CREATE TABLE `requests` (
   `begin_ainame` varchar(255) DEFAULT NULL COMMENT '请求使用的AI名称',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '请求创建时间',
   `completed_at` datetime DEFAULT NULL COMMENT '请求完成时间（可为空）',
+  `errors` varchar(2000) DEFAULT NULL COMMENT '失败原因（AIPackException等，最长2000）',
   `is_deleted` tinyint NOT NULL DEFAULT '0' COMMENT '是否删除，0-否，1-是',
   `is_root` tinyint NOT NULL COMMENT '0 - 不是根节点，1 - 是根节点',
   `parent` varchar(255) NOT NULL COMMENT '父请求request_id',

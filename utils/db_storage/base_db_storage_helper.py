@@ -68,6 +68,7 @@ class RequestsDo(BaseModel):
     begin_ainame: str | None
     created_at: dt.datetime
     completed_at: dt.datetime | None
+    errors: str | None = None
     is_deleted: int
     is_root: int
     parent: str | None
@@ -526,6 +527,7 @@ class BaseDbStorageHelper(ABC):
     def update_request_status_and_completed_at(self,
                                                db_id: int,
                                                status: int,
+                                               errors: str | None = None,
                                                ) -> RequestsDo:
         """
         更新请求记录的状态和完成时间
@@ -533,6 +535,7 @@ class BaseDbStorageHelper(ABC):
         Args:
             db_id: 请求记录ID
             status: 请求状态
+            errors: 错误信息，默认None
 
         Returns:
             更新后的请求记录对象，和具体的数据库驱动定义类相关
