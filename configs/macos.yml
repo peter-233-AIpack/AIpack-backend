@@ -28,4 +28,7 @@ secrets:
   user_pw_secret_key: ${USER_PW_SECRET_KEY}
   jwt_secret_key: ${JWT_SECRET_KEY}
   backend_callback_secret: ${BACKEND_CALLBACK_SECRET}
+test-mode: true
+
+
 

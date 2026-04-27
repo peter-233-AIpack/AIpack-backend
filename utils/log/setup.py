@@ -184,7 +184,6 @@ def configure_logging(
 
         _LOGGING_CONFIGURED = True
 
-
 class LogHelper:
     @classmethod
     def configure(cls, level: int = logging.INFO, force: bool = False) -> None:
@@ -192,5 +191,6 @@ class LogHelper:
 
     @classmethod
     def get_logger(cls, name: str | None = None) -> logging.Logger:
-        cls.configure()
         return logging.getLogger(name)
+
+LogHelper.configure()

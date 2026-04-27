@@ -3,6 +3,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from utils.misc.const import EMPTY_STR
+
 
 class AsrStatus:
     WAITING = 0
@@ -14,7 +16,7 @@ class AsrStatus:
 
 class AsrResult(BaseModel):
     status: int = Field(default=AsrStatus.WAITING, description="任务执行状态")
-    text: str = Field(default=AsrStatus.WAITING, description="ASR文本结果")
+    text: str = Field(default=EMPTY_STR, description="ASR文本结果")
     data: Any = Field(default=None, description="额外信息")
 
 

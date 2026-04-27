@@ -4,12 +4,15 @@ from utils.llm.base_llm_builder import BaseLLMBuilder
 from utils.llm.deepseek32special_llm_builder import Deepseek32SpecialLLMBuilder
 from utils.llm.gemini25flash_llm_builder import Gemini25FlashLLMBuilder
 from utils.llm.grok4fast_llm_builder import Grok4FastLLMBuilder
+from utils.llm.test_mode_llm_builder import TestModeLLMBuilder
 from utils.misc.exceptions import AIPackException, StatusCode
+from utils.misc.settings import settings
 
 llm_builders: tuple[BaseLLMBuilder, ...] = (
     Deepseek32SpecialLLMBuilder(),
     Grok4FastLLMBuilder(),
     Gemini25FlashLLMBuilder(),
+    TestModeLLMBuilder(),
 )
 
 name_builder_dict = {
@@ -30,6 +33,8 @@ class LLMProvider:
             BaseChatModel: 对应的LLM实例
 
         """
+        if settings.test_mode:
+            group_name = "test-mode"
         if group_name in name_builder_dict:
             builder = name_builder_dict[group_name]
             return builder.create()

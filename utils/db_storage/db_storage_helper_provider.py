@@ -1,9 +1,12 @@
 from utils.db_storage.base_db_storage_helper import BaseDbStorageHelper, BaseDbStorageHelperBuilder
 from utils.db_storage.mysql_db_storage_helper import MysqlDbStorageHelperBuilder
+from utils.db_storage.test_mode_db_storage_helper import TestModeDbStorageHelperBuilder
 from utils.misc.exceptions import AIPackException, StatusCode
+from utils.misc.settings import settings
 
 builders: tuple[BaseDbStorageHelperBuilder, ...] = (
     MysqlDbStorageHelperBuilder(),
+    TestModeDbStorageHelperBuilder(),
 )
 
 name_builder_dict: dict[str, BaseDbStorageHelperBuilder] = {
@@ -13,6 +16,8 @@ name_builder_dict: dict[str, BaseDbStorageHelperBuilder] = {
 class DbStorageHelperProvider:
     @staticmethod
     def get_helper(helper_name: str, **kwargs) -> BaseDbStorageHelper:
+        if settings.test_mode:
+            helper_name = "test-mode"
         if helper_name not in name_builder_dict:
             raise AIPackException(
                 StatusCode.HELPER_NOT_FOUND,

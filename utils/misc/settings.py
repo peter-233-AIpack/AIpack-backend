@@ -97,6 +97,7 @@ class Settings(BaseModel):
     sqlite_saver_path: str = Field(alias='sqlite_saver_path')
     cert_file_path: str = Field(alias='cert_file_path')
     key_file_path: str = Field(alias='key_file_path')
+    test_mode: bool = Field(default=False, alias='test-mode')
     tencent_cloud: TencentCloud = Field(alias='tencent-cloud')
     database: Database = Field(alias='database')
     secrets: Secrets = Field(alias='secrets')

@@ -1,4 +1,5 @@
 import base64
+import json
 from typing import override, Any
 
 from tencentcloud.asr.v20190614.asr_client import AsrClient
@@ -80,7 +81,7 @@ class TencentDynamicAsrHelper(BaseAsrHelper):
         return final_res
 
 
-kwargs_helper_dict: dict[dict[str, Any], TencentDynamicAsrHelper] = dict()
+kwargs_helper_dict: dict[str, TencentDynamicAsrHelper] = dict()
 
 
 class TencentDynamicAsrHelperBuilder(BaseAsrHelperBuilder):
@@ -90,6 +91,7 @@ class TencentDynamicAsrHelperBuilder(BaseAsrHelperBuilder):
 
     @override
     def create(self, **kwargs) -> BaseAsrHelper:
-        if kwargs in kwargs_helper_dict:
-            kwargs_helper_dict[kwargs] = TencentDynamicAsrHelper(**kwargs)
-        return kwargs_helper_dict[kwargs]
+        config_key = json.dumps(kwargs)
+        if config_key not in kwargs_helper_dict:
+            kwargs_helper_dict[config_key] = TencentDynamicAsrHelper(**kwargs)
+        return kwargs_helper_dict[config_key]

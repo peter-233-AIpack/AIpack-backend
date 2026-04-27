@@ -3,11 +3,14 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from utils.checkpoint_saver.base_cs_builder import BaseCheckpointSaverBuilder
 from utils.checkpoint_saver.mysql_cs_builder import MysqlCheckpointSaverBuilder
 from utils.checkpoint_saver.sqlite_cs_builder import SqliteCheckpointSaverBuilder
+from utils.checkpoint_saver.test_mode_checkpoint_saver import TestModeCheckpointSaverBuilder
 from utils.misc.exceptions import AIPackException, StatusCode
+from utils.misc.settings import settings
 
 cs_builders: tuple[BaseCheckpointSaverBuilder, ...] = (
     SqliteCheckpointSaverBuilder(),
     MysqlCheckpointSaverBuilder(),
+    TestModeCheckpointSaverBuilder(),
 )
 
 name_builder_dict = {
@@ -28,6 +31,8 @@ class CheckpointSaverProvider:
             BaseCheckpointSaver: 对应的CheckpointSaver实例
 
         """
+        if settings.test_mode:
+            group_name = "test-mode"
         if group_name in name_builder_dict:
             builder = name_builder_dict[group_name]
             return builder.create()
