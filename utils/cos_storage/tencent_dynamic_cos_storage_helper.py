@@ -250,8 +250,7 @@ class TencentDynamicCosStorageHelperBuilder(BaseCosStorageHelperBuilder):
         """
         kwargs: 参见 qcloud_cos.cos_client.CosConfig 中的参数
         """
-        config_key = json.dumps(kwargs, sort_keys=True, ensure_ascii=False)
+        config_key = json.dumps(kwargs)
         if config_key not in kwargs_tencent_helper_dict:
-            buckets = kwargs.pop("buckets")
-            kwargs_tencent_helper_dict[config_key] = TencentDynamicCosStorageHelper(buckets=buckets, **kwargs)
+            kwargs_tencent_helper_dict[config_key] = TencentDynamicCosStorageHelper(**kwargs)
         return kwargs_tencent_helper_dict[config_key]
