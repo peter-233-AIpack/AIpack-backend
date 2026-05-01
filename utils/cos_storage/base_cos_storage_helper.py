@@ -2,6 +2,8 @@ from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Callable
 
+from pydantic import BaseModel, Field
+
 from utils.misc.const import MINUTE_SEC, HTTP_METHOD_GET
 
 
@@ -15,6 +17,39 @@ class CosStorageType(Enum):
     ARCHIVE = 'ARCHIVE'
     DIRECT = 'DIRECT'
     PRIVATE = 'PRIVATE'
+
+
+class CosCallbackEventType(Enum):
+    """
+    腾讯云对象存储回调事件类型。
+    值和枚举量名称相同。
+    """
+    OBJECT_CREATED = 'OBJECT_CREATED'
+    UNKNOWN = 'UNKNOWN'
+
+class CosCallbackRecord(BaseModel):
+    """
+    对象存储的单个回调记录
+    """
+    cos_obj_url: str = Field(description='对象存储URL', default='')
+    cos_obj_meta: dict[str, str] = Field(description='对象元数据', default_factory=dict)
+    cos_obj_key: str = Field(description='对象key', default='')
+    cos_obj_size: int = Field(description='对象大小', default=0)
+
+    cos_bucket_region: str = Field(description='存储桶区域', default='')
+    cos_bucket_type: CosStorageType = Field(description='存储桶类型')
+    cos_bucket_appid: str = Field(description='存储桶APPID', default='')
+
+    event_type: CosCallbackEventType = Field(description='事件类型', default=CosCallbackEventType.UNKNOWN)
+    event_time: int = Field(description='事件时间戳', default=0)
+    req_id: str = Field(description='请求ID', default='')
+
+
+class CosCallbackInfos(BaseModel):
+    """
+    对象存储的总体回调信息
+    """
+    records: list[CosCallbackRecord]
 
 
 class BaseCosStorageHelper(ABC):
@@ -184,6 +219,19 @@ class BaseCosStorageHelper(ABC):
         Returns:
             文件预签名URL。
 
+        """
+        pass
+
+    @abstractmethod
+    def parse_callback_msg(self, data: bytes | str | dict) -> CosCallbackInfos:
+        """
+        解析对象存储回调消息。
+
+        Args:
+            data: 回调消息数据，以字节或字符串或字典格式形式提供。
+
+        Returns:
+            解析后的回调信息。
         """
         pass
 

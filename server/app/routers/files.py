@@ -18,14 +18,15 @@ from ai.agents.paper_translate_agent.states.paper_translate_state import PaperTr
 from server.app.dependencies.auth import get_current_user
 from server.app.models.user import User
 from server.app.models.file import FileResponse, ArchiveResponse, ResultResponse, RequestResponse, \
-    DownloadInfo, UploadPermission, InterviewAnalysisAgentRequest, PaperTranslateAgentRequest, RequestInfo
+    DownloadInfo, UploadPermission, InterviewAnalysisAgentRequest, PaperTranslateAgentRequest, RequestInfo, \
+    CosCallbackTo
 from server.app.models.response import ResponseVo
 import datetime
 from fastapi import BackgroundTasks
 
 from server.const import CREDENTIAL_HELPER_TYPE, COS_STORAGE_HELPER_TYPE, DB_STORAGE_HELPER_TYPE, \
     LOCAL_STORAGE_HELPER_TYPE
-from utils.cos_storage.base_cos_storage_helper import CosStorageType
+from utils.cos_storage.base_cos_storage_helper import CosStorageType, CosCallbackEventType
 from utils.cos_storage.cos_storage_helper_provider import CosStorageHelperProvider
 from utils.credential.credential_helper_provider import CredentialHelperProvider
 from utils.db_storage.base_db_storage_helper import Bool, UploadStatus
@@ -43,8 +44,8 @@ requests_router = APIRouter()
 downloads_router = APIRouter()
 callback_router = APIRouter()
 
-
 logger = LogHelper.get_logger(__name__)
+
 
 @files_router.get("/upload/permission", response_model=ResponseVo[UploadPermission])
 def get_upload_permission(
@@ -109,7 +110,7 @@ def get_upload_permission(
     cred = cred_helper.get_credential(
         Name="aipack-client",
         Policy=policy_str,
-        DurationSeconds = 10 * MINUTE_SEC,
+        DurationSeconds=10 * MINUTE_SEC,
     )
     bucket = settings.tencent_cloud.cos.direct_bucket_name if is_public else settings.tencent_cloud.cos.private_bucket_name
     permission = UploadPermission(
@@ -132,48 +133,45 @@ def get_upload_permission(
 
 
 @callback_router.post("/cos-status")
-def cos_status(body=Body(...)):
+def cos_status(body: dict = Body(...)):
     # https://cloud.tencent.com/document/product/583/9707
 
     secret_key = settings.secrets.backend_callback_secret.encode()
-    data = body["data"]
-    pred_sig = body["signature"]
 
+    cos_callback_to = CosCallbackTo.model_validate(body)
+    pred_sig = cos_callback_to.signature
+    data = cos_callback_to.data
+
+    # 检查签名是否正确
     data_bytes = json.dumps(data).encode()
     h = hmac.new(secret_key, data_bytes, hashlib.sha256)
     gt_sig = h.hexdigest()
-
-    events = data["event"]
-
     if pred_sig != gt_sig:
         raise AIPackException(StatusCode.INVALID_SIGNATURE)
 
+    # 解析传递数据
+    cos_helper = CosStorageHelperProvider.get_helper(COS_STORAGE_HELPER_TYPE)
+    cos_callback_infos = cos_helper.parse_callback_msg(data)
+
+    # 写入数据库用户上传完成信息
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-    local_helper = LocalStorageHelperProvider.get_helper(LOCAL_STORAGE_HELPER_TYPE)
-    for record in events["Records"]:
-        event_name: str = record["event"]["eventName"]
-        if not event_name.startswith("cos:ObjectCreated:"):
-            logger.warning(f"event_name: {event_name} not valid.", extra=data)
+    for record in cos_callback_infos.records:
+        # 只处理 ObjectCreated 事件
+        if record.event_type == CosCallbackEventType.OBJECT_CREATED:
+            logger.warning(f"event_type: {record.event_type} not valid.", extra=data)
             continue
 
-        bucket_name = record["cos"]["cosBucket"]["name"]
-        # complete_key = "/{userid}/{bucket-name}/key/of/file"
-        # -> key = "key/of/file"
-        complete_key = record["cos"]["cosObject"]["key"]
-        complete_key_elems = complete_key.split("/")
-        complete_key_elems = [elems.strip() for elems in complete_key_elems if elems.strip()]
-        actual_key_elems = complete_key_elems[2:]
-        key = "/".join(actual_key_elems)
-
-        if bucket_name == "aipack-private":
-            upload = db_helper.get_upload_by_path(key)
+        bucket_type = record.cos_bucket_type
+        object_key = record.cos_obj_key
+        if bucket_type == CosStorageType.PRIVATE:
+            upload = db_helper.get_upload_by_path(object_key)
             if upload is None or upload.status != UploadStatus.UPLOADING:
-                logger.warning(f"key: {key}, upload: {upload} not valid.", extra=data)
+                logger.warning(f"object_key: {object_key}, upload: {upload} not valid.", extra=data)
                 continue
 
-            _, basename, suffix = parse_filepath(key)
+            _, basename, suffix = parse_filepath(object_key)
             db_helper.update_status_by_path(
-                upload_path=key,
+                upload_path=object_key,
                 status=UploadStatus.COMPLETED
             )
             db_helper.create_file(
@@ -182,15 +180,15 @@ def cos_status(body=Body(...)):
                 filepath=f"{basename}{suffix}",
                 is_public=Bool.FALSE,
             )
-        elif bucket_name == "aipack-direct":
-            upload = db_helper.get_upload_by_path(key)
+        elif bucket_type == CosStorageType.DIRECT:
+            upload = db_helper.get_upload_by_path(object_key)
             if upload is None or upload.status != UploadStatus.UPLOADING:
-                logger.warning(f"key: {key}, upload: {upload} not valid.", extra=data)
+                logger.warning(f"object_key: {object_key}, upload: {upload} not valid.", extra=data)
                 continue
 
-            _, basename, suffix = parse_filepath(key)
+            _, basename, suffix = parse_filepath(object_key)
             db_helper.update_status_by_path(
-                upload_path=key,
+                upload_path=object_key,
                 status=UploadStatus.UPLOADING
             )
             db_helper.create_file(
@@ -200,7 +198,7 @@ def cos_status(body=Body(...)):
                 is_public=Bool.TRUE
             )
         else:
-            logger.warning(f"key: {key}, bucket_name: {bucket_name} not valid.", extra=data)
+            logger.warning(f"bucket_type: {bucket_type} not valid.", extra=data)
             continue
 
 
@@ -235,14 +233,16 @@ def delete_public(file_id: int, current_user: User = Depends(get_current_user)):
 @files_router.get("/private", response_model=ResponseVo[List[FileResponse]])
 def list_private(current_user: User = Depends(get_current_user)):
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-    files = db_helper.get_files(user_id=current_user.user_id, is_public=Bool.FALSE, is_deleted=Bool.FALSE, created_at_desc=True)
+    files = db_helper.get_files(user_id=current_user.user_id, is_public=Bool.FALSE, is_deleted=Bool.FALSE,
+                                created_at_desc=True)
     return ResponseVo.silent_success(data=files)
 
 
 @files_router.get("/public", response_model=ResponseVo[List[FileResponse]])
 def list_public(current_user: User = Depends(get_current_user)):
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-    files = db_helper.get_files(user_id=current_user.user_id, is_public=Bool.TRUE, is_deleted=Bool.FALSE, created_at_desc=True)
+    files = db_helper.get_files(user_id=current_user.user_id, is_public=Bool.TRUE, is_deleted=Bool.FALSE,
+                                created_at_desc=True)
     return ResponseVo.silent_success(data=files)
 
 
@@ -331,7 +331,8 @@ def list_results(request_id: str, current_user: User = Depends(get_current_user)
 @requests_router.get("/", response_model=ResponseVo[List[RequestResponse]])
 def list_requests(current_user: User = Depends(get_current_user)):
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)
-    requests = db_helper.get_requests(user_id=current_user.user_id, is_root=Bool.TRUE, is_deleted=Bool.FALSE, created_at_desc=True)
+    requests = db_helper.get_requests(user_id=current_user.user_id, is_root=Bool.TRUE, is_deleted=Bool.FALSE,
+                                      created_at_desc=True)
     return ResponseVo.silent_success(requests)
 
 

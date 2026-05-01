@@ -36,7 +36,7 @@ class StatusCode(Enum):
     CLOUD_SERVICE_FAILED = StatusElem(code=533, message="Cloud service failed", log_level=logging.ERROR)
     AGENT_NOT_INITIALIZED = StatusElem(code=534, message="Agent not initialized", log_level=logging.ERROR)
     INDEX_NOT_VALID = StatusElem(code=535, message="Index not valid", log_level=logging.ERROR)
-
+    BUCKET_NOT_FOUND = StatusElem(code=536, message="Bucket not found", log_level=logging.ERROR)
 
 class AIPackException(Exception):
     status_code: StatusCode
