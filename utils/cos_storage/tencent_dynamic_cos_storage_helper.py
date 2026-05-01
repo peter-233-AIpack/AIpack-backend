@@ -1,15 +1,14 @@
 import io
+import json
 from typing import Callable, override, Any, cast
 from urllib.parse import urlunparse, urlparse
-
-from dns.rdatatype import MB
 from pydantic import BaseModel, Field
+from utils.cos_storage.base_cos_storage_helper import CosCallbackInfos, CosCallbackRecord, CosCallbackEventType
+from utils.misc.exceptions import AIPackException, StatusCode
 from qcloud_cos import CosConfig, CosS3Client
 from qcloud_cos.streambody import StreamBody
-from utils.cos_storage.base_cos_storage_helper import BaseCosStorageHelper, CosStorageType, BaseCosStorageHelperBuilder, \
-    CosCallbackInfos, CosCallbackRecord, CosCallbackEventType
-from utils.misc.const import MINUTE_SEC, HTTP_METHOD_GET
-from utils.misc.exceptions import AIPackException, StatusCode
+from utils.cos_storage.base_cos_storage_helper import BaseCosStorageHelper, CosStorageType, BaseCosStorageHelperBuilder
+from utils.misc.const import MINUTE_SEC, HTTP_METHOD_GET, MB
 from utils.misc.settings import settings
 
 type_name_dict: dict[CosStorageType, str] = {
@@ -238,7 +237,7 @@ class TencentDynamicCosStorageHelper(BaseCosStorageHelper):
         return presigned_url
 
 
-kwargs_tencent_helper_dict: dict[dict[str, Any], TencentDynamicCosStorageHelper] = dict()
+kwargs_tencent_helper_dict: dict[str, TencentDynamicCosStorageHelper] = dict()
 
 
 class TencentDynamicCosStorageHelperBuilder(BaseCosStorageHelperBuilder):
@@ -249,6 +248,7 @@ class TencentDynamicCosStorageHelperBuilder(BaseCosStorageHelperBuilder):
         """
         kwargs: 参见 qcloud_cos.cos_client.CosConfig 中的参数
         """
-        if kwargs not in kwargs_tencent_helper_dict:
-            kwargs_tencent_helper_dict[kwargs] = TencentDynamicCosStorageHelper(**kwargs)
-        return kwargs_tencent_helper_dict[kwargs]
+        config_key = json.dumps(kwargs)
+        if config_key not in kwargs_tencent_helper_dict:
+            kwargs_tencent_helper_dict[config_key] = TencentDynamicCosStorageHelper(**kwargs)
+        return kwargs_tencent_helper_dict[config_key]
