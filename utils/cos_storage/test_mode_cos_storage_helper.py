@@ -2,7 +2,8 @@ import shutil
 from pathlib import Path
 from typing import Callable, override
 
-from utils.cos_storage.base_cos_storage_helper import BaseCosStorageHelper, CosStorageType, BaseCosStorageHelperBuilder
+from utils.cos_storage.base_cos_storage_helper import BaseCosStorageHelper, CosStorageType, BaseCosStorageHelperBuilder, \
+    CosCallbackInfos
 from utils.misc.const import MINUTE_SEC, HTTP_METHOD_GET
 from utils.misc.exceptions import AIPackException, StatusCode
 from utils.misc.settings import settings
@@ -23,6 +24,13 @@ class TestModeCosStorageHelper(BaseCosStorageHelper):
                         ) -> Path:
         key = self.get_key(storage_type, user_id, ai_name, filename)
         return self._root / storage_type.value / key
+
+    @override
+    def parse_callback_msg(self, data: bytes | str | dict) -> CosCallbackInfos:
+        # 测试下直接传递目标回调信息，不做解析
+        if isinstance(data, dict):
+            return CosCallbackInfos.model_validate(data)
+        return CosCallbackInfos.model_validate_json(data)
 
     @override
     def load(self, storage_type: CosStorageType, user_id: int, ai_name: str, filename: str, with_bytes: bool = True,
@@ -50,7 +58,8 @@ class TestModeCosStorageHelper(BaseCosStorageHelper):
               data: bytes | str = None, data_local_path: str = None,
               callback: Callable[[int, int], None] | None = None) -> None:
         if data is None and data_local_path is None:
-            raise AIPackException(StatusCode.PARAMS_INVALID, message="test-mode COS store: data 与 data_local_path 至少提供一个")
+            raise AIPackException(StatusCode.PARAMS_INVALID,
+                                  message="test-mode COS store: data 与 data_local_path 至少提供一个")
 
         dst = self._get_local_path(storage_type, user_id, ai_name, filename)
         dst.parent.mkdir(parents=True, exist_ok=True)

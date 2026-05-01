@@ -80,3 +80,8 @@ class RequestInfo(BaseModel):
 
 class DownloadInfo(BaseModel):
     download_url: str
+
+class CosCallbackTo(BaseModel):
+    signature: str
+    data: dict
+

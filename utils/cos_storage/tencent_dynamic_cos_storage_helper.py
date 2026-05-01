@@ -2,7 +2,9 @@ import io
 import json
 from typing import Callable, override, Any, cast
 from urllib.parse import urlunparse, urlparse
-
+from pydantic import BaseModel, Field
+from utils.cos_storage.base_cos_storage_helper import CosCallbackInfos, CosCallbackRecord, CosCallbackEventType
+from utils.misc.exceptions import AIPackException, StatusCode
 from qcloud_cos import CosConfig, CosS3Client
 from qcloud_cos.streambody import StreamBody
 from utils.cos_storage.base_cos_storage_helper import BaseCosStorageHelper, CosStorageType, BaseCosStorageHelperBuilder
@@ -17,11 +19,106 @@ type_name_dict: dict[CosStorageType, str] = {
 }
 
 
+class TencentCosCallbackCosObject(BaseModel):
+    url: str
+    meta: dict[str, str]
+    vid: str
+    key: str
+    size: int
+
+
+class TencentCosCallbackCosBucket(BaseModel):
+    region: str
+    name: str
+    appid: str
+
+
+class TencentCosCallbackCosInfo(BaseModel):
+    cos_schema_version: str = Field(alias="cosSchemaVersion")
+    cos_object: TencentCosCallbackCosObject = Field(alias="cosObject")
+    cos_bucket: TencentCosCallbackCosBucket = Field(alias="cosBucket")
+    cos_notification_id: str = Field(alias="cosNotificationId")
+
+
+class TencentCosCallbackEventInfo(BaseModel):
+    event_name: str = Field(alias="eventName")
+    event_version: str = Field(alias="eventVersion")
+    event_time: int = Field(alias="eventTime")
+    event_source: str = Field(alias="eventSource")
+    request_parameters: dict[str, Any] = Field(alias="requestParameters")
+    event_queue: str = Field(alias="eventQueue")
+    reserved_info: str = Field(alias="reservedInfo")
+    reqid: int = Field(alias="reqid")
+
+
+class TencentCallbackCosRecord(BaseModel):
+    cos: TencentCosCallbackCosInfo
+    event: TencentCosCallbackEventInfo
+
+
+class TencentCallbackCosInfos(BaseModel):
+    """
+    腾讯云对象存储回调记录。
+    """
+    records: list[TencentCallbackCosRecord] = Field(alias="Records")
+
+
 # https://cloud.tencent.com/document/product/436/12269
 class TencentDynamicCosStorageHelper(BaseCosStorageHelper):
     def __init__(self, **kwargs):
         self._config = CosConfig(**kwargs)
         self._client = CosS3Client(self._config)
+
+    @override
+    def parse_callback_msg(self, data: bytes | str | dict) -> CosCallbackInfos:
+        if isinstance(data, bytes) or isinstance(data, str):
+            tencent_callback_cos_infos = TencentCallbackCosInfos.model_validate_json(data)
+        else:
+            tencent_callback_cos_infos = TencentCallbackCosInfos.model_validate(data)
+
+        cos_callback_infos = CosCallbackInfos(records=list())
+        for tencent_info in tencent_callback_cos_infos.records:
+            # 解析cos_event_type
+            if tencent_info.event.event_name.startswith('cos:ObjectCreated:'):
+                event_type = CosCallbackEventType.OBJECT_CREATED
+            else:
+                event_type = CosCallbackEventType.UNKNOWN
+
+            # 处理对象key
+            # 原来的格式：/appid/bucket-name/key/to/file
+            # 转换为：key/to/file
+            origin_key = tencent_info.cos.cos_object.key
+            origin_key_elems = origin_key.split('/')
+            origin_key_elems = [elem.strip() for elem in origin_key_elems if elem.strip()]
+            cos_obj_key = '/'.join(origin_key_elems[2:])
+
+            # 解析bucket type
+            bucket_name = tencent_info.cos.cos_bucket.name
+            bucket_type = None
+            for storage_type, name in type_name_dict.items():
+                if bucket_name == name:
+                    bucket_type = storage_type
+                    break
+            if bucket_type is None:
+                raise AIPackException(StatusCode.BUCKET_NOT_FOUND, data=f"get bucket_name={bucket_name}, expect={list(type_name_dict.values())}")
+
+            cos_callback_record = CosCallbackRecord(
+                cos_obj_url=tencent_info.cos.cos_object.url,
+                cos_obj_meta=tencent_info.cos.cos_object.meta,
+                cos_obj_key=cos_obj_key,
+                cos_obj_size=tencent_info.cos.cos_object.size,
+
+                cos_bucket_region=tencent_info.cos.cos_bucket.region,
+                cos_bucket_type=bucket_type,
+                cos_bucket_appid=tencent_info.cos.cos_bucket.appid,
+
+                event_type=event_type,
+                event_time=tencent_info.event.event_time,
+                req_id=str(tencent_info.event.reqid),
+            )
+            cos_callback_infos.records.append(cos_callback_record)
+
+        return cos_callback_infos
 
     @override
     def load(self, storage_type: CosStorageType, user_id: int, ai_name: str, filename: str, with_bytes: bool = True,
