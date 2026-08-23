@@ -3,19 +3,19 @@ from pathlib import Path
 from typing import override
 from utils.local_storage.base_local_storage_helper import BaseLocalStorageHelper, LocalStorageType, \
     BaseLocalStorageHelperBuilder
-from utils.misc.settings import settings
-
-# 枚举量到本地存储根目录
-type_to_base: dict[LocalStorageType, str] = {
-    LocalStorageType.TMP: settings.tmp_root,
-}
 
 
 class LocalStorageHelperV1(BaseLocalStorageHelper):
+    def __init__(self, *, tmp_root: str):
+        # 枚举量到本地存储根目录
+        self._type_to_base: dict[LocalStorageType, str] = {
+            LocalStorageType.TMP: tmp_root,
+        }
+
     @override
     def store(self, storage_type: LocalStorageType, filepath: str, data: bytes, cover: bool = False,
               parent_require: bool = True) -> None:
-        p_storage_dir = Path(type_to_base[storage_type])
+        p_storage_dir = Path(self._type_to_base[storage_type])
         p_final = p_storage_dir / filepath
         p_parent = p_final.parent
 
@@ -34,7 +34,7 @@ class LocalStorageHelperV1(BaseLocalStorageHelper):
 
     @override
     def load(self, storage_type: LocalStorageType, filepath: str, with_bytes: bool = True) -> bytes | str:
-        p_storage_dir = Path(type_to_base[storage_type])
+        p_storage_dir = Path(self._type_to_base[storage_type])
         p_final = p_storage_dir / filepath
 
         # 如果文件不存在，则抛出异常
@@ -49,7 +49,7 @@ class LocalStorageHelperV1(BaseLocalStorageHelper):
 
     @override
     def delete(self, storage_type: LocalStorageType, filepath: str, no_child_require: bool = True) -> None:
-        p_storage_dir = Path(type_to_base[storage_type])
+        p_storage_dir = Path(self._type_to_base[storage_type])
         p_final = p_storage_dir / filepath
 
         # 如果文件/目录不存在，则直接返回
@@ -73,12 +73,9 @@ class LocalStorageHelperV1(BaseLocalStorageHelper):
 
     @override
     def get_local_path(self, storage_type: LocalStorageType, filepath: str) -> str:
-        p_storage_dir = Path(type_to_base[storage_type])
+        p_storage_dir = Path(self._type_to_base[storage_type])
         p_final = p_storage_dir / filepath
         return str(p_final)
-
-
-helper = LocalStorageHelperV1()
 
 
 class LocalStorageHelperV1Builder(BaseLocalStorageHelperBuilder):
@@ -87,11 +84,12 @@ class LocalStorageHelperV1Builder(BaseLocalStorageHelperBuilder):
         return "v1"
 
     @override
-    def create(self) -> LocalStorageHelperV1:
-        """
-        复用 LocalStorageHelperV1 实例。
-
-        Returns:
-            复用的 LocalStorageHelperV1 实例。
-        """
-        return helper
+    def create(self, **kwargs) -> LocalStorageHelperV1:
+        tmp_root = kwargs["tmp_root"]
+        # 按 tmp_root 复用实例
+        if not hasattr(self, "_cache"):
+            self._cache = {}
+        cache: dict[str, LocalStorageHelperV1] = self._cache
+        if tmp_root not in cache:
+            cache[tmp_root] = LocalStorageHelperV1(tmp_root=tmp_root)
+        return cache[tmp_root]

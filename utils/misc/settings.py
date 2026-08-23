@@ -4,6 +4,8 @@ import dotenv
 import yaml
 from pydantic import BaseModel, Field
 
+from utils.misc.exceptions import AIPackException, StatusCode
+
 
 def load_config():
     """
@@ -57,50 +59,103 @@ def load_config():
 conf = load_config()
 
 
-class Cos(BaseModel):
-    log_bucket_name: str = Field(alias='log-bucket-name')
-    result_bucket_name: str = Field(alias='result-bucket-name')
-    archive_bucket_name: str = Field(alias='archive-bucket-name')
-    direct_bucket_name: str = Field(alias='direct-bucket-name')
-    private_bucket_name: str = Field(alias='private-bucket-name')
+class Meta(BaseModel):
+    # 记录当前使用的配置名（通常与 AIPACK_CONF_NAME 一致）
+    config_name: str = Field(alias='config_name')
+    # 用于日志/观测的环境字段（避免复用 config_name 的语义）
+    environment: str = Field(alias='environment')
 
 
-class TencentCloud(BaseModel):
-    secret_id: str = Field(alias='secret_id')
-    secret_key: str = Field(alias='secret_key')
-    cos: Cos = Field(alias='cos')
+class App(BaseModel):
+    welcome_message: str = Field(alias='welcome_message')
+    invite_code: str = Field(alias='invite_code')
 
 
-class Database(BaseModel):
-    user: str = Field(alias='user')
-    password: str = Field(alias='password')
-    host: str = Field(alias='host')
-    port: int = Field(alias='port')
-    db: str = Field(alias='db')
+class Paths(BaseModel):
+    tmp_root: str = Field(alias='tmp_root')
+    log_root: str = Field(alias='log_root')
+    user_root: str | None = Field(default=None, alias='user_root')
+    resource_root: str | None = Field(default=None, alias='resource_root')
 
 
-class Secrets(BaseModel):
+class Tls(BaseModel):
+    cert_file_path: str = Field(alias='cert_file_path')
+    key_file_path: str = Field(alias='key_file_path')
+
+
+class Server(BaseModel):
+    tls: Tls = Field(alias='tls')
+
+
+class AuthSecrets(BaseModel):
     user_pw_secret_key: str = Field(alias='user_pw_secret_key')
     jwt_secret_key: str = Field(alias='jwt_secret_key')
     backend_callback_secret: str = Field(alias='backend_callback_secret')
 
 
+class Auth(BaseModel):
+    secrets: AuthSecrets = Field(alias='secrets')
+
+
+class CosBuckets(BaseModel):
+    # 为了配置复用，建议同时提供 5 个桶名；路由层至少需要 direct/private
+    log: str = Field(alias='log')
+    result: str = Field(alias='result')
+    archive: str = Field(alias='archive')
+    direct: str = Field(alias='direct')
+    private: str = Field(alias='private')
+
+
+class StorageCos(BaseModel):
+    buckets: CosBuckets = Field(alias='buckets')
+
+
+class Storage(BaseModel):
+    cos: StorageCos = Field(alias='cos')
+
+
+class OpenRouter(BaseModel):
+    api_key: str = Field(alias='api_key')
+
+
+class Llm(BaseModel):
+    # 目前仅保留 openrouter（不做 llm 的 per-helper scope）
+    openrouter: OpenRouter = Field(alias='openrouter')
+
+
+class Logging(BaseModel):
+    # 当前仅需要 log_root；environment 从 meta.environment 读取
+    pass
+
+
 class Settings(BaseModel):
-    aipack_conf_name: str = Field(alias='aipack_conf_name')
-    welcome_message: str = Field(alias='welcome_message')
-    invite_code: str = Field(alias='invite_code')
-    tmp_root: str = Field(alias='tmp_root')
-    log_root: str = Field(alias='log_root')
-    user_root: str = Field(alias='user_root')
-    resource_root: str = Field(alias='resource_root')
-    openrouter_api_key: str = Field(alias='openrouter_api_key')
-    sqlite_saver_path: str = Field(alias='sqlite_saver_path')
-    cert_file_path: str = Field(alias='cert_file_path')
-    key_file_path: str = Field(alias='key_file_path')
-    test_mode: bool = Field(default=False, alias='test-mode')
-    tencent_cloud: TencentCloud = Field(alias='tencent-cloud')
-    database: Database = Field(alias='database')
-    secrets: Secrets = Field(alias='secrets')
+    meta: Meta = Field(alias='meta')
+    app: App = Field(alias='app')
+    paths: Paths = Field(alias='paths')
+    server: Server = Field(alias='server')
+    auth: Auth = Field(alias='auth')
+    storage: Storage = Field(alias='storage')
+    llm: Llm = Field(alias='llm')
+    # 全局强制 test-mode 开关（保留现有语义）
+    test_mode: bool = Field(default=False, alias='test_mode')
+
+    # helper scoped 配置：helpers.<category>.<helper_name>
+    helpers: dict[str, dict[str, dict[str, Any]]] = Field(default_factory=dict, alias='helpers')
+
+    def get_helper_scope(self, category: str, helper_name: str) -> dict[str, Any]:
+        by_category = self.helpers.get(category)
+        if by_category is None:
+            raise AIPackException(
+                StatusCode.PARAMS_INVALID,
+                message=f"Missing helper config category: helpers.{category}",
+            )
+        scope = by_category.get(helper_name)
+        if scope is None:
+            raise AIPackException(
+                StatusCode.PARAMS_INVALID,
+                message=f"Missing helper config: helpers.{category}.{helper_name}",
+            )
+        return scope
 
 
 settings = Settings.model_validate(conf)

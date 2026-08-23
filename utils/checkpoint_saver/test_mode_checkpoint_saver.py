@@ -10,5 +10,5 @@ class TestModeCheckpointSaverBuilder(BaseCheckpointSaverBuilder):
     def name(self) -> str:
         return "test-mode"
 
-    def create(self) -> BaseCheckpointSaver:
+    def create(self, **kwargs) -> BaseCheckpointSaver:
         return saver

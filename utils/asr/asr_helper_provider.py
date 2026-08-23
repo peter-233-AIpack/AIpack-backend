@@ -19,7 +19,8 @@ class AsrHelperProvider:
     def get_helper(helper_name: str, **kwargs) -> BaseAsrHelper:
         if settings.test_mode:
             helper_name = "test-mode"
+        scope = settings.get_helper_scope("asr", helper_name)
         if helper_name not in name_builder_dict:
             raise AIPackException(StatusCode.HELPER_NOT_FOUND, message=f"{helper_name} for AsrHelper not found.")
         builder = name_builder_dict[helper_name]
-        return builder.create(**kwargs)
+        return builder.create(**scope, **kwargs)

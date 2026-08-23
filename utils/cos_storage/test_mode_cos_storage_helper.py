@@ -6,15 +6,14 @@ from utils.cos_storage.base_cos_storage_helper import BaseCosStorageHelper, CosS
     CosCallbackInfos
 from utils.misc.const import MINUTE_SEC, HTTP_METHOD_GET
 from utils.misc.exceptions import AIPackException, StatusCode
-from utils.misc.settings import settings
 
 
 class TestModeCosStorageHelper(BaseCosStorageHelper):
-    def __init__(self, **kwargs):
+    def __init__(self, *, tmp_root: str, **kwargs):
         super().__init__(**kwargs)
 
         # 独立的本地落盘目录，避免污染真实 tmp 目录
-        self._root = Path(settings.tmp_root) / "test-mode" / "cos"
+        self._root = Path(tmp_root) / "test-mode" / "cos"
 
     def _get_local_path(self,
                         storage_type: CosStorageType,
@@ -105,12 +104,15 @@ class TestModeCosStorageHelper(BaseCosStorageHelper):
         return f"{base}?expires={expires}&method={m}"
 
 
-helper = TestModeCosStorageHelper()
-
-
 class TestModeCosStorageHelperBuilder(BaseCosStorageHelperBuilder):
     def name(self) -> str:
         return "test-mode"
 
     def create(self, **kwargs) -> BaseCosStorageHelper:
-        return helper
+        tmp_root = kwargs["tmp_root"]
+        if not hasattr(self, "_cache"):
+            self._cache = {}
+        cache: dict[str, BaseCosStorageHelper] = self._cache
+        if tmp_root not in cache:
+            cache[tmp_root] = TestModeCosStorageHelper(tmp_root=tmp_root)
+        return cache[tmp_root]

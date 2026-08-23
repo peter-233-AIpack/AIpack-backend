@@ -33,9 +33,10 @@ class CheckpointSaverProvider:
         """
         if settings.test_mode:
             group_name = "test-mode"
+        scope = settings.get_helper_scope("checkpoint_saver", group_name)
         if group_name in name_builder_dict:
             builder = name_builder_dict[group_name]
-            return builder.create()
+            return builder.create(**scope)
         else:
             raise AIPackException(StatusCode.HELPER_NOT_FOUND,
                                   message=f"Checkpoint saver for group {group_name} not found.")

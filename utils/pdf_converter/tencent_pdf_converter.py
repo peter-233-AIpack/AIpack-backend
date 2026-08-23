@@ -7,20 +7,13 @@ from tencentcloud.lkeap.v20240522.lkeap_client import LkeapClient
 
 from utils.misc.const import MB
 from utils.misc.exceptions import AIPackException, StatusCode
-from utils.misc.settings import settings
 from utils.pdf_converter.base_pdf_converter import BasePdfConverterBuilder, BasePdfConverter, PDFConvertResult, \
     PDFConvertStatus
 
 
-secret_id = settings.tencent_cloud.secret_id
-secret_key = settings.tencent_cloud.secret_key
-token = None
-region = "ap-guangzhou"
-
-
 # https://cloud.tencent.com/document/product/1772/115345
 class TencentPdfConverter(BasePdfConverter):
-    def __init__(self, **kwargs):
+    def __init__(self, *, secret_id: str, secret_key: str, region: str = "ap-guangzhou", token: str | None = None, **kwargs):
         """
         kwargs: secret_id, secret_key, token, region
         """
@@ -71,8 +64,6 @@ class TencentPdfConverter(BasePdfConverter):
         )
         return final_res
 
-converter = TencentPdfConverter()
-
 class TencentPdfConverterBuilder(BasePdfConverterBuilder):
     @override
     def name(self) -> str:
@@ -80,4 +71,20 @@ class TencentPdfConverterBuilder(BasePdfConverterBuilder):
 
     @override
     def create(self, **kwargs) -> BasePdfConverter:
-        return converter
+        secret_id = kwargs["secret_id"]
+        secret_key = kwargs["secret_key"]
+        region = kwargs.get("region", "ap-guangzhou")
+        token = kwargs.get("token")
+
+        cache_key = (secret_id, secret_key, region, token)
+        if not hasattr(self, "_cache"):
+            self._cache = {}
+        cache: dict[tuple[str, str, str, str | None], BasePdfConverter] = self._cache
+        if cache_key not in cache:
+            cache[cache_key] = TencentPdfConverter(
+                secret_id=secret_id,
+                secret_key=secret_key,
+                region=region,
+                token=token,
+            )
+        return cache[cache_key]

@@ -123,7 +123,7 @@ app.include_router(docs_router, prefix="", tags=["docs"])
 
 @app.get("/api")
 def root():
-    return {"message": settings.welcome_message}
+    return {"message": settings.app.welcome_message}
 
 
 if __name__ == "__main__":
@@ -132,6 +132,6 @@ if __name__ == "__main__":
         json.dump(api_dict, fp)
     uvicorn.run(
         app, host="0.0.0.0", port=8000,
-        ssl_certfile=settings.cert_file_path,
-        ssl_keyfile=settings.key_file_path,
+        ssl_certfile=settings.server.tls.cert_file_path,
+        ssl_keyfile=settings.server.tls.key_file_path,
     )

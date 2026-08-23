@@ -285,7 +285,7 @@ class BaseAgent(ABC, Generic[OverallStateT, InputStateT, OutputStateT]):
         if self.agent is None:
             raise ValueError("Agent is not built. Please call super().__init__ in your __init__ first.")
 
-        tmp_root = settings.tmp_root
+        tmp_root = settings.paths.tmp_root
         mermaid_code = self.agent.get_graph(xray=True).draw_mermaid_png()
         with open(f"{tmp_root}/graph.jpg", "wb") as f:
             f.write(mermaid_code)

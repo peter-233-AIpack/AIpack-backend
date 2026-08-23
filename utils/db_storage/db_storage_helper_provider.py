@@ -18,9 +18,10 @@ class DbStorageHelperProvider:
     def get_helper(helper_name: str, **kwargs) -> BaseDbStorageHelper:
         if settings.test_mode:
             helper_name = "test-mode"
+        scope = settings.get_helper_scope("db_storage", helper_name)
         if helper_name not in name_builder_dict:
             raise AIPackException(
                 StatusCode.HELPER_NOT_FOUND,
                 f"DbStorageHelperProvider: helper_name={helper_name} not found"
             )
-        return name_builder_dict[helper_name].create(**kwargs)
+        return name_builder_dict[helper_name].create(**scope, **kwargs)

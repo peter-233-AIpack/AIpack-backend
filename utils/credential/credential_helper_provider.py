@@ -19,8 +19,9 @@ class CredentialHelperProvider:
     def get_helper(helper_name: str, **kwargs) -> BaseCredentialHelper:
         if settings.test_mode:
             helper_name = "test-mode"
+        scope = settings.get_helper_scope("credential", helper_name)
         if helper_name not in name_builder_dict:
             raise AIPackException(StatusCode.HELPER_NOT_FOUND,
                                   message=f"Unknown credential helper name: {helper_name}")
         builder = name_builder_dict[helper_name]
-        return builder.create(**kwargs)
+        return builder.create(**scope, **kwargs)

@@ -1,24 +1,7 @@
-from utils.cos_storage.base_cos_storage_helper import BaseCosStorageHelper, CosStorageType, BaseCosStorageHelperBuilder
+import json
+
+from utils.cos_storage.base_cos_storage_helper import BaseCosStorageHelper, BaseCosStorageHelperBuilder
 from utils.cos_storage.tencent_dynamic_cos_storage_helper import TencentDynamicCosStorageHelper
-from utils.misc.settings import settings
-
-type_name_dict: dict[CosStorageType, str] = {
-    CosStorageType.RESULT: settings.tencent_cloud.cos.result_bucket_name,
-    CosStorageType.ARCHIVE: settings.tencent_cloud.cos.archive_bucket_name,
-    CosStorageType.DIRECT: settings.tencent_cloud.cos.direct_bucket_name,
-    CosStorageType.PRIVATE: settings.tencent_cloud.cos.private_bucket_name,
-}
-
-secret_id: str = settings.tencent_cloud.secret_id
-secret_key: str = settings.tencent_cloud.secret_key
-token: None = None
-region: str = "ap-beijing"
-scheme = 'https'
-
-helper = TencentDynamicCosStorageHelper(
-    Region=region, SecretId=secret_id,
-    SecretKey=secret_key, Token=token, Scheme=scheme
-)
 
 
 class TencentCosStorageHelperBuilder(BaseCosStorageHelperBuilder):
@@ -29,4 +12,26 @@ class TencentCosStorageHelperBuilder(BaseCosStorageHelperBuilder):
         """
         kwargs: 参见 qcloud_cos.cos_client.CosConfig 中的参数
         """
-        return helper
+        secret_id = kwargs.pop("secret_id")
+        secret_key = kwargs.pop("secret_key")
+        region = kwargs.pop("region", "ap-beijing")
+        scheme = kwargs.pop("scheme", "https")
+        token = kwargs.pop("token", None)
+        buckets = kwargs.pop("buckets")
+
+        cos_kwargs = {
+            "Region": region,
+            "SecretId": secret_id,
+            "SecretKey": secret_key,
+            "Token": token,
+            "Scheme": scheme,
+            **kwargs,
+        }
+
+        cache_key = json.dumps({"buckets": buckets, **cos_kwargs}, sort_keys=True, ensure_ascii=False)
+        if not hasattr(self, "_cache"):
+            self._cache = {}
+        cache: dict[str, BaseCosStorageHelper] = self._cache
+        if cache_key not in cache:
+            cache[cache_key] = TencentDynamicCosStorageHelper(buckets=buckets, **cos_kwargs)
+        return cache[cache_key]

@@ -2,7 +2,6 @@ from typing import override
 import pymysql
 from langgraph.checkpoint.mysql.pymysql import PyMySQLSaver
 from utils.checkpoint_saver.base_cs_builder import BaseCheckpointSaverBuilder
-from utils.misc.settings import settings
 
 
 class MysqlCheckpointSaverBuilder(BaseCheckpointSaverBuilder):
@@ -11,12 +10,12 @@ class MysqlCheckpointSaverBuilder(BaseCheckpointSaverBuilder):
         return "mysql"
 
     @override
-    def create(self) -> PyMySQLSaver:
-        host = settings.database.host
-        port = int(settings.database.port)
-        user = settings.database.user
-        password = settings.database.password
-        database = settings.database.db
+    def create(self, **kwargs) -> PyMySQLSaver:
+        host = kwargs["host"]
+        port = int(kwargs["port"])
+        user = kwargs["user"]
+        password = kwargs["password"]
+        database = kwargs["db"]
 
         conn = pymysql.connect(
             host=host,

@@ -19,8 +19,9 @@ class PdfConverterProvider:
     def get_converter(converter_name: str, **kwargs) -> BasePdfConverter:
         if settings.test_mode:
             converter_name = "test-mode"
+        scope = settings.get_helper_scope("pdf_converter", converter_name)
         if converter_name not in name_builder_dict:
             raise AIPackException(StatusCode.HELPER_NOT_FOUND,
                                   message=f"converter_name {converter_name} not found for PdfConverter.")
         builder = name_builder_dict[converter_name]
-        return builder.create(**kwargs)
+        return builder.create(**scope, **kwargs)

@@ -7,12 +7,11 @@ from utils.local_storage.base_local_storage_helper import (
     BaseLocalStorageHelperBuilder,
     LocalStorageType,
 )
-from utils.misc.settings import settings
 
 
 class TestModeLocalStorageHelper(BaseLocalStorageHelper):
-    def __init__(self):
-        self._root = Path(settings.tmp_root) / "test-mode" / "local"
+    def __init__(self, *, tmp_root: str):
+        self._root = Path(tmp_root) / "test-mode" / "local"
 
     def _final_path(self, storage_type: LocalStorageType, filepath: str) -> Path:
         if storage_type != LocalStorageType.TMP:
@@ -86,15 +85,17 @@ class TestModeLocalStorageHelper(BaseLocalStorageHelper):
         return str(self._final_path(storage_type, filepath))
 
 
-helper = TestModeLocalStorageHelper()
-
-
 class TestModeLocalStorageHelperBuilder(BaseLocalStorageHelperBuilder):
     @override
     def name(self) -> str:
         return "test-mode"
 
     @override
-    def create(self) -> BaseLocalStorageHelper:
-        return helper
-
+    def create(self, **kwargs) -> BaseLocalStorageHelper:
+        tmp_root = kwargs["tmp_root"]
+        if not hasattr(self, "_cache"):
+            self._cache = {}
+        cache: dict[str, BaseLocalStorageHelper] = self._cache
+        if tmp_root not in cache:
+            cache[tmp_root] = TestModeLocalStorageHelper(tmp_root=tmp_root)
+        return cache[tmp_root]

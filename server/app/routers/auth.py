@@ -16,7 +16,7 @@ router = APIRouter()
 
 @router.post("/register", response_model=ResponseVo[NoneType])
 async def register(user: UserCreate):
-    if user.invite_code != settings.invite_code:
+    if user.invite_code != settings.app.invite_code:
         raise AIPackException(StatusCode.ACCESS_DENIED)
 
     db_helper = DbStorageHelperProvider.get_helper(DB_STORAGE_HELPER_TYPE)

@@ -7,11 +7,11 @@ import sys
 from loguru import logger
 
 from utils.helpers.cos_storage_helper import CosStorageHelper, CosStorageType, TencentCloudRegion
-from utils.utils import settings
+from utils.misc.settings import settings
 
 
 def main():
-    log_root = settings.log_root
+    log_root = settings.paths.log_root
 
     # Calculate previous day
     previous_day = datetime.datetime.now() - datetime.timedelta(days=1)

@@ -98,7 +98,7 @@ class BaseLocalStorageHelperBuilder(ABC):
         pass
 
     @abstractmethod
-    def create(self) -> BaseLocalStorageHelper:
+    def create(self, **kwargs) -> BaseLocalStorageHelper:
         """
         获取指定名称的本地存储助手实例。
 

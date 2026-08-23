@@ -23,7 +23,7 @@ def get_current_user(
             raise credentials_exception
 
         token2 = token.replace("Bearer ", "")
-        payload = jwt.decode(token2, settings.secrets.jwt_secret_key)
+        payload = jwt.decode(token2, settings.auth.secrets.jwt_secret_key)
         token_data = TokenData(**payload)
     except JWTError:
         raise credentials_exception

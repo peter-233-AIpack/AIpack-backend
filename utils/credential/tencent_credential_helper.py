@@ -6,17 +6,10 @@ from tencentcloud.sts.v20180813.models import GetFederationTokenRequest
 from tencentcloud.sts.v20180813.sts_client import StsClient
 
 from utils.credential.base_credential_helper import BaseCredentialHelper, Cred, BaseCredentialHelperBuilder
-from utils.misc.settings import settings
-
-secret_id: str = settings.tencent_cloud.secret_id
-secret_key: str = settings.tencent_cloud.secret_key
-token: None = None
-region: str = "ap-beijing"
-scheme = 'https'
 
 
 class TencentCredentialHelper(BaseCredentialHelper):
-    def __init__(self, **kwargs):
+    def __init__(self, *, secret_id: str, secret_key: str, region: str = "ap-beijing", token: str | None = None, **kwargs):
         """
         kwargs: secret_id, secret_key, token, region
         """
@@ -55,8 +48,6 @@ class TencentCredentialHelper(BaseCredentialHelper):
         )
         return cred
 
-helper = TencentCredentialHelper()
-
 class TencentCredentialHelperBuilder(BaseCredentialHelperBuilder):
     @override
     def name(self) -> str:
@@ -67,4 +58,20 @@ class TencentCredentialHelperBuilder(BaseCredentialHelperBuilder):
         """
         kwargs: secret_id, secret_key, token, region
         """
-        return helper
+        secret_id = kwargs["secret_id"]
+        secret_key = kwargs["secret_key"]
+        region = kwargs.get("region", "ap-beijing")
+        token = kwargs.get("token")
+
+        cache_key = (secret_id, secret_key, region, token)
+        if not hasattr(self, "_cache"):
+            self._cache = {}
+        cache: dict[tuple[str, str, str, str | None], TencentCredentialHelper] = self._cache
+        if cache_key not in cache:
+            cache[cache_key] = TencentCredentialHelper(
+                secret_id=secret_id,
+                secret_key=secret_key,
+                region=region,
+                token=token,
+            )
+        return cache[cache_key]

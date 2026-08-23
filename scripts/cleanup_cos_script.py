@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from utils.helpers.cos_storage_helper import CosStorageHelper, CosStorageType, TencentCloudRegion
 from utils.helpers.db_storage_helper import DBStorageHelper, Files, Bool, get_session
-from utils.utils import settings
+from utils.misc.settings import settings
 
 
 db_helper = DBStorageHelper()
@@ -165,7 +165,7 @@ def print_summary(stats: COSCleanupStats, dry_run: bool, stopped_by_time_limit: 
 
 def cleanup_deleted_files(dry_run: bool = False) -> int:
     """Main function to cleanup deleted files from COS."""
-    log_root = settings.log_root
+    log_root = settings.paths.log_root
     log_path = os.path.join(log_root, "{time:YYYYMMDD}-cleanup_cos_script.log")
 
     logger.remove()

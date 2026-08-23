@@ -9,7 +9,6 @@ from contextlib import contextmanager
 from sqlalchemy import URL, create_engine, Column, BigInteger, String, DateTime, insert, select, update, Text
 from sqlalchemy.orm import sessionmaker, declarative_base
 from utils.misc.exceptions import AIPackException, StatusCode
-from utils.misc.settings import settings
 
 
 def get_invalid_index_msg(indices: tuple[tuple[str, ...], ...], kwargs: dict[str, Any]) -> str:
@@ -109,25 +108,40 @@ def get_valid_index(indices: tuple[tuple[str, ...], ...], kwargs: dict[str, Any]
     return None
 
 
-mysql_user = settings.database.user
-mysql_password = settings.database.password
-mysql_host = settings.database.host
-mysql_db = settings.database.db
-mysql_port = settings.database.port
+engine = None
+SessionLocal = None
+_ENGINE_CACHE: dict[str, tuple[Any, Any]] = {}
 
-if not all([mysql_user, mysql_password, mysql_host, mysql_db]):
-    raise ValueError("Missing MySQL connection details in environment variables")
 
-url = URL.create(
-    drivername="mysql+pymysql",
-    username=mysql_user,
-    password=mysql_password,
-    host=mysql_host,
-    database=mysql_db,
-    port=mysql_port,
-)
-engine = create_engine(url, pool_pre_ping=True)
-SessionLocal = sessionmaker(bind=engine)
+def init_mysql_engine(*,
+                      host: str,
+                      port: int,
+                      user: str,
+                      password: str,
+                      db: str,
+                      pool_pre_ping: bool = True,
+                      ) -> None:
+    """在运行时初始化 engine/sessionmaker，避免 import-time 连接外部依赖。"""
+    global engine, SessionLocal
+
+    cache_key = f"{user}@{host}:{port}/{db}|pool_pre_ping={pool_pre_ping}"
+    cached = _ENGINE_CACHE.get(cache_key)
+    if cached is not None:
+        engine, SessionLocal = cached
+        return
+
+    url = URL.create(
+        drivername="mysql+pymysql",
+        username=user,
+        password=password,
+        host=host,
+        database=db,
+        port=port,
+    )
+    eng = create_engine(url, pool_pre_ping=pool_pre_ping)
+    sess = sessionmaker(bind=eng)
+    _ENGINE_CACHE[cache_key] = (eng, sess)
+    engine, SessionLocal = eng, sess
 
 Base = declarative_base()
 
@@ -228,6 +242,8 @@ class Uploads(Base):
 
 @contextmanager
 def get_session():
+    if SessionLocal is None:
+        raise RuntimeError("MySQL engine not initialized. Call MysqlDbStorageHelperBuilder.create(...) first.")
     session = SessionLocal()
     try:
         yield session
@@ -767,5 +783,13 @@ class MysqlDbStorageHelperBuilder(BaseDbStorageHelperBuilder):
         return "mysql"
 
     @override
-    def create(self) -> MySqlDbStorageHelper:
+    def create(self, **kwargs) -> MySqlDbStorageHelper:
+        init_mysql_engine(
+            host=kwargs["host"],
+            port=int(kwargs["port"]),
+            user=kwargs["user"],
+            password=kwargs["password"],
+            db=kwargs["db"],
+            pool_pre_ping=bool(kwargs.get("pool_pre_ping", True)),
+        )
         return mysql_db_storage_helper

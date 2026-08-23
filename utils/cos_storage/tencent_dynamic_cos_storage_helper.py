@@ -9,14 +9,6 @@ from qcloud_cos import CosConfig, CosS3Client
 from qcloud_cos.streambody import StreamBody
 from utils.cos_storage.base_cos_storage_helper import BaseCosStorageHelper, CosStorageType, BaseCosStorageHelperBuilder
 from utils.misc.const import MINUTE_SEC, HTTP_METHOD_GET, MB
-from utils.misc.settings import settings
-
-type_name_dict: dict[CosStorageType, str] = {
-    CosStorageType.RESULT: settings.tencent_cloud.cos.result_bucket_name,
-    CosStorageType.ARCHIVE: settings.tencent_cloud.cos.archive_bucket_name,
-    CosStorageType.DIRECT: settings.tencent_cloud.cos.direct_bucket_name,
-    CosStorageType.PRIVATE: settings.tencent_cloud.cos.private_bucket_name,
-}
 
 
 class TencentCosCallbackCosObject(BaseModel):
@@ -65,7 +57,14 @@ class TencentCallbackCosInfos(BaseModel):
 
 # https://cloud.tencent.com/document/product/436/12269
 class TencentDynamicCosStorageHelper(BaseCosStorageHelper):
-    def __init__(self, **kwargs):
+    def __init__(self, *, buckets: dict[str, str], **kwargs):
+        self._bucket_by_type: dict[CosStorageType, str] = {
+            CosStorageType.RESULT: buckets["result"],
+            CosStorageType.ARCHIVE: buckets["archive"],
+            CosStorageType.DIRECT: buckets["direct"],
+            CosStorageType.PRIVATE: buckets["private"],
+        }
+
         self._config = CosConfig(**kwargs)
         self._client = CosS3Client(self._config)
 
@@ -95,12 +94,15 @@ class TencentDynamicCosStorageHelper(BaseCosStorageHelper):
             # 解析bucket type
             bucket_name = tencent_info.cos.cos_bucket.name
             bucket_type = None
-            for storage_type, name in type_name_dict.items():
+            for storage_type, name in self._bucket_by_type.items():
                 if bucket_name == name:
                     bucket_type = storage_type
                     break
             if bucket_type is None:
-                raise AIPackException(StatusCode.BUCKET_NOT_FOUND, data=f"get bucket_name={bucket_name}, expect={list(type_name_dict.values())}")
+                raise AIPackException(
+                    StatusCode.BUCKET_NOT_FOUND,
+                    data=f"get bucket_name={bucket_name}, expect={list(self._bucket_by_type.values())}",
+                )
 
             cos_callback_record = CosCallbackRecord(
                 cos_obj_url=tencent_info.cos.cos_object.url,
@@ -128,7 +130,7 @@ class TencentDynamicCosStorageHelper(BaseCosStorageHelper):
 
         # 发送请求
         resp = self._client.get_object(
-            Bucket=type_name_dict[storage_type],
+            Bucket=self._bucket_by_type[storage_type],
             Key=key,
         )
         stream_body: StreamBody = resp['Body']
@@ -156,7 +158,7 @@ class TencentDynamicCosStorageHelper(BaseCosStorageHelper):
                  local_path: str) -> None:
         key = self.get_key(storage_type, user_id, ai_name, filename)
         self._client.download_file(
-            Bucket=type_name_dict[storage_type],
+            Bucket=self._bucket_by_type[storage_type],
             Key=key,
             DestFilePath=local_path,
         )
@@ -180,14 +182,14 @@ class TencentDynamicCosStorageHelper(BaseCosStorageHelper):
             # 调用SDK
             fp = io.BytesIO(data_bytes)
             self._client.upload_file_from_buffer(
-                Bucket=type_name_dict[storage_type],
+                Bucket=self._bucket_by_type[storage_type],
                 Key=key,
                 Body=fp,
             )
         else:
             # 本地文件直接SDK上传
             self._client.upload_file(
-                Bucket=type_name_dict[storage_type],
+                Bucket=self._bucket_by_type[storage_type],
                 Key=key,
                 LocalFilePath=data_local_path,
                 progress_callback=callback,
@@ -197,7 +199,7 @@ class TencentDynamicCosStorageHelper(BaseCosStorageHelper):
     def delete(self, storage_type: CosStorageType, user_id: int, ai_name: str, filename: str) -> None:
         key = self.get_key(storage_type, user_id, ai_name, filename)
         self._client.delete_object(
-            Bucket=type_name_dict[storage_type],
+            Bucket=self._bucket_by_type[storage_type],
             Key=key,
         )
 
@@ -206,7 +208,7 @@ class TencentDynamicCosStorageHelper(BaseCosStorageHelper):
                 hostname: str = None) -> str:
         key = self.get_key(storage_type, user_id, ai_name, filename)
         url = self._client.get_object_url(
-            Bucket=type_name_dict[storage_type],
+            Bucket=self._bucket_by_type[storage_type],
             Key=key,
         )
 
@@ -228,7 +230,7 @@ class TencentDynamicCosStorageHelper(BaseCosStorageHelper):
                           expires: int = 10 * MINUTE_SEC, method: str = HTTP_METHOD_GET, **kwargs) -> str:
         key = self.get_key(storage_type, user_id, ai_name, filename)
         presigned_url = self._client.get_presigned_url(
-            Bucket=type_name_dict[storage_type],
+            Bucket=self._bucket_by_type[storage_type],
             Key=key,
             Expired=expires,
             Method=method,
@@ -248,7 +250,8 @@ class TencentDynamicCosStorageHelperBuilder(BaseCosStorageHelperBuilder):
         """
         kwargs: 参见 qcloud_cos.cos_client.CosConfig 中的参数
         """
-        config_key = json.dumps(kwargs)
+        config_key = json.dumps(kwargs, sort_keys=True, ensure_ascii=False)
         if config_key not in kwargs_tencent_helper_dict:
-            kwargs_tencent_helper_dict[config_key] = TencentDynamicCosStorageHelper(**kwargs)
+            buckets = kwargs.pop("buckets")
+            kwargs_tencent_helper_dict[config_key] = TencentDynamicCosStorageHelper(buckets=buckets, **kwargs)
         return kwargs_tencent_helper_dict[config_key]

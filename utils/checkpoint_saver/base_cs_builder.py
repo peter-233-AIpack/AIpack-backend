@@ -11,7 +11,7 @@ class BaseCheckpointSaverBuilder(ABC):
         pass
 
     @abstractmethod
-    def create(self) -> BaseCheckpointSaver:
+    def create(self, **kwargs) -> BaseCheckpointSaver:
         """
         创建检查点保存器
         """

@@ -11,7 +11,7 @@ from utils.misc.settings import settings
 
 SERVICE_NAME = "AIPack"
 SERVICE_VERSION = "1.0.0"
-ENVIRONMENT = settings.aipack_conf_name
+ENVIRONMENT = settings.meta.environment
 MAX_LOG_FILE_SIZE_BYTES = 500 * 1024 * 1024
 LOG_FILE_NAME_PREFIX = "aipack"
 LOG_FILE_DATE_FORMAT = "%Y-%m-%d"
@@ -131,7 +131,7 @@ class DateAwareRotatingFileHandler(RotatingFileHandler):
 
 
 def build_log_file_path() -> Path:
-    log_root = Path(settings.log_root).expanduser()
+    log_root = Path(settings.paths.log_root).expanduser()
     log_root.mkdir(parents=True, exist_ok=True)
     current_date = datetime.now().strftime(LOG_FILE_DATE_FORMAT)
     return log_root / f"{LOG_FILE_NAME_PREFIX}-{current_date}.log"
@@ -172,9 +172,9 @@ def configure_logging(
         root_logger.addHandler(console_handler)
 
         # File output: this is what Fluent Bit tails
-        if log_file_path is not None and settings.log_root.strip() != "":
+        if log_file_path is not None and settings.paths.log_root.strip() != "":
             file_handler = DateAwareRotatingFileHandler(
-                log_root=settings.log_root,
+                log_root=settings.paths.log_root,
                 filename_prefix=LOG_FILE_NAME_PREFIX,
                 max_bytes=MAX_LOG_FILE_SIZE_BYTES,
             )

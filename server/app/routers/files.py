@@ -112,7 +112,7 @@ def get_upload_permission(
         Policy=policy_str,
         DurationSeconds=10 * MINUTE_SEC,
     )
-    bucket = settings.tencent_cloud.cos.direct_bucket_name if is_public else settings.tencent_cloud.cos.private_bucket_name
+    bucket = settings.storage.cos.buckets.direct if is_public else settings.storage.cos.buckets.private
     permission = UploadPermission(
         cos_bucket=bucket,
         key=key,
@@ -136,7 +136,7 @@ def get_upload_permission(
 def cos_status(body: dict = Body(...)):
     # https://cloud.tencent.com/document/product/583/9707
 
-    secret_key = settings.secrets.backend_callback_secret.encode()
+    secret_key = settings.auth.secrets.backend_callback_secret.encode()
 
     cos_callback_to = CosCallbackTo.model_validate(body)
     pred_sig = cos_callback_to.signature

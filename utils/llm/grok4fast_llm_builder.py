@@ -4,7 +4,7 @@ from langchain_openai import ChatOpenAI
 from utils.llm.base_llm_builder import BaseLLMBuilder
 from utils.misc.settings import settings
 
-secret_key = settings.openrouter_api_key
+secret_key = settings.llm.openrouter.api_key
 llm = ChatOpenAI(
     model="x-ai/grok-4-fast",
     api_key=secret_key,
