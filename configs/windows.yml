@@ -1,0 +1,100 @@
+meta:
+  config_name: ${AIPACK_CONF_NAME}
+  environment: ${AIPACK_CONF_NAME}
+
+test_mode: true
+
+app:
+  welcome_message: "windows server running successfully!"
+  invite_code: ${INVITE_CODE}
+
+paths:
+  tmp_root: &tmp_root D:\Documents\Other\aipack-workspace\temp
+  log_root: &log_root D:\Documents\Other\aipack-workspace\logs
+  user_root: D:\Documents\Other\aipack-workspace\users
+  resource_root: resources
+
+server:
+  tls:
+    cert_file_path: D:\Documents\Other\aipack-workspace\certificates\localhost.crt
+    key_file_path: D:\Documents\Other\aipack-workspace\certificates\localhost.key
+
+auth:
+  secrets:
+    user_pw_secret_key: ${USER_PW_SECRET_KEY}
+    jwt_secret_key: ${JWT_SECRET_KEY}
+    backend_callback_secret: ${BACKEND_CALLBACK_SECRET}
+
+storage:
+  cos:
+    buckets: &cos_buckets
+      log: aipack-logs-1330865413
+      result: aipack-result-1330865413
+      archive: aipack-archive-1330865413
+      direct: aipack-direct-1330865413
+      private: aipack-private-1330865413
+
+llm:
+  openrouter:
+    api_key: ${OPENROUTER_SECRET_KEY}
+
+helpers:
+  asr:
+    tencent:
+      secret_id: ${TENCENT_CLOUD_SECRET_ID}
+      secret_key: ${TENCENT_CLOUD_SECRET_KEY}
+      region: ap-beijing
+      engine_model_type: 16k_zh
+    test-mode: {}
+
+  credential:
+    tencent:
+      secret_id: ${TENCENT_CLOUD_SECRET_ID}
+      secret_key: ${TENCENT_CLOUD_SECRET_KEY}
+      region: ap-beijing
+    test-mode: {}
+
+  pdf_converter:
+    tencent:
+      secret_id: ${TENCENT_CLOUD_SECRET_ID}
+      secret_key: ${TENCENT_CLOUD_SECRET_KEY}
+      region: ap-guangzhou
+    test-mode: {}
+
+  cos_storage:
+    tencent:
+      secret_id: ${TENCENT_CLOUD_SECRET_ID}
+      secret_key: ${TENCENT_CLOUD_SECRET_KEY}
+      region: ap-beijing
+      scheme: https
+      buckets: *cos_buckets
+    test-mode:
+      tmp_root: *tmp_root
+
+  db_storage:
+    mysql:
+      host: ${MYSQL_HOST}
+      port: ${MYSQL_PORT}
+      user: ${MYSQL_USER}
+      password: ${MYSQL_PASSWORD}
+      db: ${MYSQL_DB}
+      pool_pre_ping: true
+    test-mode: {}
+
+  checkpoint_saver:
+    sqlite:
+      path: D:\Documents\Other\aipack-workspace\database\saver.db
+      check_same_thread: false
+    mysql:
+      host: ${MYSQL_HOST}
+      port: ${MYSQL_PORT}
+      user: ${MYSQL_USER}
+      password: ${MYSQL_PASSWORD}
+      db: ${MYSQL_DB}
+    test-mode: {}
+
+  local_storage:
+    v1:
+      tmp_root: *tmp_root
+    test-mode:
+      tmp_root: *tmp_root
