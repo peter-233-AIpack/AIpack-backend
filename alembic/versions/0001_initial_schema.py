@@ -50,7 +50,7 @@ def upgrade() -> None:
         comment="用户表",
     )
     op.create_index("uk_users_email_delete_token", "users", ["email", "delete_token"], unique=True)
-    op.create_index("idx_users_deleted_created", "users", ["is_deleted", "created_at"], unique=False)
+    op.create_index("idx_users_deleted_created", "users", ["is_deleted", sa.desc(sa.column("created_at"))], unique=False)
 
     op.create_table(
         "uploads",
@@ -82,7 +82,12 @@ def upgrade() -> None:
         unique=True,
         mysql_length={"object_key": 255},
     )
-    op.create_index("idx_uploads_user_status_created", "uploads", ["user_id", "status", "created_at"], unique=False)
+    op.create_index(
+        "idx_uploads_user_status_created",
+        "uploads",
+        ["user_id", "status", sa.desc(sa.column("created_at"))],
+        unique=False,
+    )
 
     op.create_table(
         "files",
@@ -114,7 +119,7 @@ def upgrade() -> None:
     op.create_index(
         "idx_files_user_vis_del_created",
         "files",
-        ["user_id", "visibility", "is_deleted", "created_at"],
+        ["user_id", "visibility", "is_deleted", sa.desc(sa.column("created_at"))],
         unique=False,
     )
 
