@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Index, String, func
+from sqlalchemy import DateTime, Index, String, desc, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.constants import AUTO_INCREMENT_START
@@ -16,7 +16,7 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         Index("uk_users_email_delete_token", "email", "delete_token", unique=True),
-        Index("idx_users_deleted_created", "is_deleted", "created_at"),
+        Index("idx_users_deleted_created", "is_deleted", desc("created_at")),
         {
             "mysql_engine": "InnoDB",
             "mysql_charset": "utf8mb4",

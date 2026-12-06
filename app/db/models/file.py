@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Index, String, func
+from sqlalchemy import DateTime, Index, String, desc, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.constants import AUTO_INCREMENT_START
@@ -16,7 +16,7 @@ class File(Base):
     __tablename__ = "files"
     __table_args__ = (
         Index("uk_files_object_key_visibility", "object_key", "visibility", unique=True, mysql_length={"object_key": 255}),
-        Index("idx_files_user_vis_del_created", "user_id", "visibility", "is_deleted", "created_at"),
+        Index("idx_files_user_vis_del_created", "user_id", "visibility", "is_deleted", desc("created_at")),
         {
             "mysql_engine": "InnoDB",
             "mysql_charset": "utf8mb4",
