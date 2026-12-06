@@ -1,101 +1,41 @@
-meta:
-  config_name: ${AIPACK_CONF_NAME}
-  environment: ${AIPACK_CONF_NAME}
+aipack_conf_name: ${AIPACK_CONF_NAME}
+welcome_message: "AIpack linux server running successfully!"
+invite_code: ${INVITE_CODE}
+log_root: ""
+cert_file_path: /home/ubuntu/documents/aipack-workspace/certificates/localhost.crt
+key_file_path: /home/ubuntu/documents/aipack-workspace/certificates/localhost.key
+cors_origins:
+  - "http://localhost:3000"
+  - "http://127.0.0.1:3000"
 
-test_mode: true
+upload_policy:
+  max_file_size_bytes: 5368709120        # 5 GB
+  single_upload_max_bytes: 104857600     # 100 MB
+  multipart_chunk_size_bytes: 10485760   # 10 MB
+  presign_ttl_seconds: 900               # 15 min
+  download_ttl_seconds: 300              # 5 min
 
-app:
-  welcome_message: "linux server running successfully!"
-  invite_code: ${INVITE_CODE}
+object_storage:
+  provider: tencent_cos
+  buckets:
+    private: aipack-private-1330865413
+    public: aipack-direct-1330865413
+    logs: aipack-logs-1330865413
+  public_base_url: ""
+  tencent_cos:
+    region: ap-beijing
+    secret_id: ${TENCENT_CLOUD_SECRET_ID}
+    secret_key: ${TENCENT_CLOUD_SECRET_KEY}
 
-paths:
-  tmp_root: &tmp_root /home/ubuntu/documents/aipack-workspace/temp
-  log_root: &log_root ""
-  user_root: /home/ubuntu/documents/aipack-workspace/users
-  resource_root: resources
+database:
+  provider: mysql
+  host: ${MYSQL_HOST}
+  port: ${MYSQL_PORT}
+  user: ${MYSQL_USER}
+  password: ${MYSQL_PASSWORD}
+  db: ${MYSQL_DB}
 
-server:
-  tls:
-    cert_file_path: /home/ubuntu/documents/aipack-workspace/certificates/localhost.crt
-    key_file_path: /home/ubuntu/documents/aipack-workspace/certificates/localhost.key
-
-auth:
-  secrets:
-    user_pw_secret_key: ${USER_PW_SECRET_KEY}
-    jwt_secret_key: ${JWT_SECRET_KEY}
-    backend_callback_secret: ${BACKEND_CALLBACK_SECRET}
-
-storage:
-  cos:
-    buckets: &cos_buckets
-      log: aipack-logs-1330865413
-      result: aipack-result-1330865413
-      archive: aipack-archive-1330865413
-      direct: aipack-direct-1330865413
-      private: aipack-private-1330865413
-
-llm:
-  openrouter:
-    api_key: ${OPENROUTER_SECRET_KEY}
-
-helpers:
-  asr:
-    tencent:
-      secret_id: ${TENCENT_CLOUD_SECRET_ID}
-      secret_key: ${TENCENT_CLOUD_SECRET_KEY}
-      region: ap-beijing
-      engine_model_type: 16k_zh
-    test-mode: {}
-
-  credential:
-    tencent:
-      secret_id: ${TENCENT_CLOUD_SECRET_ID}
-      secret_key: ${TENCENT_CLOUD_SECRET_KEY}
-      region: ap-beijing
-    test-mode: {}
-
-  pdf_converter:
-    tencent:
-      secret_id: ${TENCENT_CLOUD_SECRET_ID}
-      secret_key: ${TENCENT_CLOUD_SECRET_KEY}
-      region: ap-guangzhou
-    test-mode: {}
-
-  cos_storage:
-    tencent:
-      secret_id: ${TENCENT_CLOUD_SECRET_ID}
-      secret_key: ${TENCENT_CLOUD_SECRET_KEY}
-      region: ap-beijing
-      scheme: https
-      buckets: *cos_buckets
-    test-mode:
-      tmp_root: *tmp_root
-
-  db_storage:
-    mysql:
-      host: ${MYSQL_HOST}
-      port: ${MYSQL_PORT}
-      user: ${MYSQL_USER}
-      password: ${MYSQL_PASSWORD}
-      db: ${MYSQL_DB}
-      pool_pre_ping: true
-    test-mode: {}
-
-  checkpoint_saver:
-    sqlite:
-      path: /home/ubuntu/documents/aipack-workspace/database/saver.db
-      check_same_thread: false
-    mysql:
-      host: ${MYSQL_HOST}
-      port: ${MYSQL_PORT}
-      user: ${MYSQL_USER}
-      password: ${MYSQL_PASSWORD}
-      db: ${MYSQL_DB}
-    test-mode: {}
-
-  local_storage:
-    v1:
-      tmp_root: *tmp_root
-    test-mode:
-      tmp_root: *tmp_root
-
+secrets:
+  user_pw_secret_key: ${USER_PW_SECRET_KEY}
+  jwt_secret_key: ${JWT_SECRET_KEY}
+  backend_callback_secret: ${BACKEND_CALLBACK_SECRET}
