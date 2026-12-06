@@ -1,31 +1,41 @@
 aipack_conf_name: ${AIPACK_CONF_NAME}
-welcome_message: "linux server running successfully!"
+welcome_message: "AIpack linux server running successfully!"
 invite_code: ${INVITE_CODE}
-tmp_root: /home/ubuntu/documents/aipack-workspace/temp
 log_root: ""
-user_root: /home/ubuntu/documents/aipack-workspace/users
-resource_root: resources
-openrouter_api_key: ${OPENROUTER_SECRET_KEY}
-sqlite_saver_path: /home/ubuntu/documents/aipack-workspace/database/saver.db
 cert_file_path: /home/ubuntu/documents/aipack-workspace/certificates/localhost.crt
 key_file_path: /home/ubuntu/documents/aipack-workspace/certificates/localhost.key
-tencent-cloud:
-  secret_id: ${TENCENT_CLOUD_SECRET_ID}
-  secret_key: ${TENCENT_CLOUD_SECRET_KEY}
-  cos:
-    log-bucket-name: aipack-logs-1330865413
-    result-bucket-name: aipack-result-1330865413
-    archive-bucket-name: aipack-archive-1330865413
-    direct-bucket-name: aipack-direct-1330865413
-    private-bucket-name: aipack-private-1330865413
+cors_origins:
+  - "http://localhost:3000"
+  - "http://127.0.0.1:3000"
+
+upload_policy:
+  max_file_size_bytes: 5368709120        # 5 GB
+  single_upload_max_bytes: 104857600     # 100 MB
+  multipart_chunk_size_bytes: 10485760   # 10 MB
+  presign_ttl_seconds: 900               # 15 min
+  download_ttl_seconds: 300              # 5 min
+
+object_storage:
+  provider: tencent_cos
+  buckets:
+    private: aipack-private-1330865413
+    public: aipack-direct-1330865413
+    logs: aipack-logs-1330865413
+  public_base_url: ""
+  tencent_cos:
+    region: ap-beijing
+    secret_id: ${TENCENT_CLOUD_SECRET_ID}
+    secret_key: ${TENCENT_CLOUD_SECRET_KEY}
+
 database:
-  user: ${MYSQL_USER}
-  password: ${MYSQL_PASSWORD}
+  provider: mysql
   host: ${MYSQL_HOST}
   port: ${MYSQL_PORT}
+  user: ${MYSQL_USER}
+  password: ${MYSQL_PASSWORD}
   db: ${MYSQL_DB}
+
 secrets:
   user_pw_secret_key: ${USER_PW_SECRET_KEY}
   jwt_secret_key: ${JWT_SECRET_KEY}
   backend_callback_secret: ${BACKEND_CALLBACK_SECRET}
-test-mode: true
