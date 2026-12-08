@@ -30,7 +30,10 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v"
+addopts = "-v -m 'not cloud'"
+markers = [
+    "cloud: real cloud integration smoke tests (requires AIPACK_CONF_NAME=dev)",
+]
 
 [tool.coverage.run]
 source = ["app"]
