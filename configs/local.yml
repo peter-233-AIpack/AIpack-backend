@@ -1,0 +1,31 @@
+aipack_conf_name: local
+welcome_message: "AIpack local server running successfully!"
+invite_code: ${INVITE_CODE}
+log_root: ""
+cors_origins:
+  - "http://localhost:3000"
+  - "http://127.0.0.1:3000"
+
+upload_policy:
+  max_file_size_bytes: 5368709120        # 5 GB
+  single_upload_max_bytes: 104857600     # 100 MB
+  multipart_chunk_size_bytes: 10485760   # 10 MB
+  presign_ttl_seconds: 900               # 15 min
+  download_ttl_seconds: 300              # 5 min
+
+object_storage:
+  provider: local
+  buckets:
+    private: local-private
+    public: local-public
+    logs: local-logs
+  public_base_url: "http://localhost:8000/mock-public"
+
+database:
+  provider: sqlite
+  sqlite_path: "local_dev.db"
+
+secrets:
+  user_pw_secret_key: ${USER_PW_SECRET_KEY}
+  jwt_secret_key: ${JWT_SECRET_KEY}
+  backend_callback_secret: ${BACKEND_CALLBACK_SECRET}
